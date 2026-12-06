@@ -27,18 +27,20 @@ example, binary outcomes fitted with \code{request_risk_ratio = TRUE}).}
 \code{"<policy>_vs_<reference>"}. \code{NULL} keeps every contrast in \code{x}.}
 
 \item{outcomes}{Optional character vector of outcomes required in each
-retained contrast, setting row order.}
+retained contrast, subsetting and ordering the rows.}
 
-\item{standardised}{Logical scalar; \code{TRUE} when difference-scale estimates
-are in standard-deviation units so that \code{E_Value} and \code{E_Val_bound} are
-appended via \verb{RR = exp(0.91 d)}. Ignored for risk ratios, which always
-receive E-values. Default \code{FALSE}.}
+\item{standardised}{Logical scalar; \code{TRUE} when continuous difference-scale
+estimates are in standard-deviation units so that \code{E_Value} and
+\code{E_Val_bound} are computed via \verb{RR = exp(0.91 d)}. Refused on binary
+risk-difference rows (\code{outcome_kind == "binary"}). Ignored for risk ratios,
+which always receive E-values. Default \code{FALSE}.}
 
 \item{allow_partial}{Logical scalar; allow converting a partial
 \code{"margotrs_fit"} where some outcomes failed. Default \code{FALSE}.}
 
 \item{allow_degraded}{Logical scalar; allow converting rows with degraded
-exposure or nuisance laws. Default \code{FALSE}.}
+exposure or nuisance laws (or tables lacking degradation counts). Default
+\code{FALSE}.}
 
 \item{tol}{Numerical tolerance for verifying that input intervals agree with
 \code{std_error}. Default \code{1e-6}.}
@@ -47,9 +49,10 @@ exposure or nuisance laws. Default \code{FALSE}.}
 A named list of data frames keyed as
 \code{"combined_outcomes_<policy>_vs_<reference>"}. Each data frame has outcome
 names as \code{rownames}, effect column \code{"E[Y(1)]-E[Y(0)]"} or
-\code{"E[Y(1)]/E[Y(0)]"}, 95\% limits \code{"2.5 \%"} and \code{"97.5 \%"}, and \code{E_Value} /
-\code{E_Val_bound} when applicable. Each table carries a \code{"margotrs_meta"}
-attribute recording \code{interval_status}, \code{standard_error}, \code{se_scale},
+\code{"E[Y(1)]/E[Y(0)]"}, 95\% limits \code{"2.5 \%"} and \code{"97.5 \%"},
+\code{confidence_level} (\code{0.95}), and \code{E_Value} / \code{E_Val_bound} (\code{NA_real_} for
+non-standardised differences). Each table carries a \code{"margotrs_meta"}
+attribute recording \code{interval_status}, \code{std_error}, \code{se_scale},
 \code{policy_point}, \code{reference_point}, \code{trim}, and \code{independent_units}.
 }
 \description{
@@ -62,17 +65,29 @@ named list of combined tables compatible with \code{\link[=margot_plot]{margot_p
 }
 \details{
 The function reads only the lean summary contract (\code{estimates}, \code{status},
-\code{metadata}) without loading influence functions or requiring the \code{lmtp}
-package. It enforces \code{margotrs}'s fail-closed safeguards on partial fits,
-degraded exposure or nuisance laws, and unavailable intervals, and warns when
-any retained interval is flagged \code{"approximate_binding_trim"}.
+\code{metadata}) without calling \code{lmtp} or loading influence functions. It
+enforces \code{margotrs}'s fail-closed safeguards on partial fits, missing or
+positive degraded exposure/nuisance counts, unavailable intervals, contrast
+key collisions, and unsupported \code{"mean_ratio"} ratios, and warns when any
+retained interval is flagged \code{"approximate_binding_trim"}. Downstream
+plotting functions do not automatically render a footnote for
+\code{"approximate_binding_trim"}; inspect \code{attr(tab, "margotrs_meta")$interval_status}
+when reporting trimmed runs.
 
 Because \code{margot}'s combined-table interfaces expect 95\% confidence limits in
 columns \code{"2.5 \%"} and \code{"97.5 \%"} before multiplicity adjustment, limits are
 computed at 95\% from \code{std_error} (on the identity scale for differences and
 the log scale for risk ratios) after verifying that the supplied intervals
-agree with \code{std_error} and \code{conf_level}. E-values are included for risk
-ratios and, when \code{standardised = TRUE}, for standardised mean differences.
+agree with \code{std_error} and \code{conf_level}, and \code{confidence_level = 0.95} is
+recorded on every row. E-values are computed for risk ratios and, when
+\code{standardised = TRUE}, for continuous standardised mean differences
+(\code{standardised = TRUE} is refused on binary risk-difference rows). For
+non-standardised differences (\code{standardised = FALSE}), \code{E_Value} and
+\code{E_Val_bound} are emitted as \code{NA_real_} so \code{\link[=margot_plot]{margot_plot()}} and its facades
+run cleanly; note that \code{\link[=margot_plot]{margot_plot()}} with \code{adjust = "bonferroni"} computes
+standardised-difference E-values on difference tables, so use
+\code{\link[=margot_lmtp_effects]{margot_lmtp_effects()}} and \code{\link[=margot_plot_effects]{margot_plot_effects()}} for Bonferroni-adjusted
+non-standardised differences.
 }
 \seealso{
 \code{\link[=margot_lmtp_effects]{margot_lmtp_effects()}}, \code{\link[=margot_plot_effects]{margot_plot_effects()}}, \code{\link[=margot_plot_ate]{margot_plot_ate()}},

@@ -13,7 +13,7 @@
 #'
 #' With the full [margot_lmtp()] output, standard errors and the regime means come from lmtp's contrast objects (`x$contrasts`). Each table interval must equal g(estimate) -/+ 1.96 SE from those objects, where g is the identity for differences and the log for ratios; lmtp reports the standard error of a ratio on the log scale. With a bare combined table, the standard error is recovered from the 95% interval, which must be a symmetric Wald interval (on the log scale for ratios); an asymmetric interval is refused rather than recentred. A ratio in a bare table is read as a risk ratio; odds ratios (`contrast_scale = "or"` in [margot_lmtp()]) are refused when the contrast objects show them, because the E-value and the regime-mean interpretation used here assume risk ratios.
 #'
-#' With a `"margotrs_fit"` object or a tidy `margotrs` contrast table, the function reads `estimate`, `std_error`, `se_scale`, `conf_level`, `ci_low`, `ci_high`, `policy_point`, `reference_point`, and `interval_status` directly from the summary contract without loading influence functions or requiring the `lmtp` package. Contrasts are named `"<policy>_vs_<reference>"`. Partial fits, degraded exposure or nuisance laws, unavailable intervals, and unsupported `"mean_ratio"` contrasts are refused unless explicitly overridden where permitted (`allow_partial`, `allow_degraded`). When any retained interval is marked `"approximate_binding_trim"`, a warning is emitted and the `interval_status` column is preserved on the returned table.
+#' With a `"margotrs_fit"` object or a tidy `margotrs` contrast table, the function reads `estimate`, `std_error`, `se_scale`, `conf_level`, `ci_low`, `ci_high`, `policy_point`, `reference_point`, and `interval_status` directly from the summary contract without calling `lmtp` or loading influence functions. Contrasts are named `"<policy>_vs_<reference>"`. Partial fits, missing or positive degraded exposure/nuisance counts, unavailable intervals, contrast-key collisions, unsupported `"mean_ratio"` contrasts, and `standardised = TRUE` on binary risk-difference rows are refused unless explicitly overridden where permitted (`allow_partial`, `allow_degraded`). When any retained interval is marked `"approximate_binding_trim"`, a warning is emitted and the `interval_status` column is preserved on the returned table (downstream [margot_plot_effects()] does not automatically print a footnote for it).
 #'
 #' Under `adjust = "bonferroni"` the interval is g^-1(g(estimate) -/+ z SE) with z = qnorm(1 - alpha / (2 m)) and m = `family_size`. The family size is required, so that the correction follows the registered family of outcomes rather than the number of rows in a table.
 #'
@@ -21,7 +21,7 @@
 #'
 #' @param x Output of [margot_lmtp()] (a list with `combined_tables` and `contrasts`), one combined table with columns `"E[Y(1)]-E[Y(0)]"` or `"E[Y(1)]/E[Y(0)]"`, `"2.5 %"` and `"97.5 %"`, and outcomes as row names, a `"margotrs_fit"` object, or a tidy data frame from `margotrs::margotrs_contrast()` / `margotrs::margotrs_effects()`.
 #' @param contrast Contrast names to keep (for example `"lower_vs_null"` or `"shift_vs_natural"`), matching the suffix of `combined_outcomes_<contrast>` or `"<policy>_vs_<reference>"` for `margotrs` inputs. `NULL` keeps every contrast of the full output; for a bare table it names the contrast (default `"contrast"`).
-#' @param outcomes Outcomes that must be present. The call stops if any is missing, because a table can lack an outcome that was expected.
+#' @param outcomes Outcomes that must be present. The call stops if any is missing, because a table can lack an outcome that was expected. For `margotrs` inputs, `outcomes` also subsets and orders the retained rows.
 #' @param labels Named character vector of display labels, keyed by outcome. Defaults to the outcome names.
 #' @param adjust `"none"` or `"bonferroni"`.
 #' @param alpha Two-sided significance level before correction. Default 0.05.
@@ -31,9 +31,9 @@
 #' @param scale_info Optional data frame of preparation constants keyed by `outcome`, in the format used by [margot_plot()]: `scale`, and optionally `center`, `orientation` and `unit_multiplier`. The model outcome is orientation * (Y - center) / scale. When supplied, differences are converted to original units (`raw_estimate`, `raw_lower`, `raw_upper`), and regime means are converted when `center` is present. Only identity transformations are supported; ratios have no original-unit conversion.
 #' @param standardised `TRUE` when differences are in standard-deviation units. Controls E-values; regime means of standardised outcomes are dropped unless `scale_info` supplies `center`.
 #' @param tol Numerical tolerance for the consistency checks.
-#' @param estimand Optional contrast estimand for `margotrs` inputs: `"difference"` or `"risk_ratio"`. Required when a `margotrs` input contains both difference and risk-ratio rows (for example, binary outcomes fitted with `request_risk_ratio = TRUE`). Ignored for `margot_lmtp()` and bare-table inputs.
-#' @param allow_partial Logical scalar; for `"margotrs_fit"` inputs, allow reading a partial fit where some outcomes failed. Default `FALSE`.
-#' @param allow_degraded Logical scalar; for `margotrs` inputs, allow reading rows with degraded exposure or nuisance laws. Default `FALSE`.
+#' @param estimand Optional contrast estimand for `margotrs` inputs: `"difference"` or `"risk_ratio"`. Required when a `margotrs` input contains both difference and risk-ratio rows (for example, binary outcomes fitted with `request_risk_ratio = TRUE`). Refused on non-`margotrs` inputs.
+#' @param allow_partial Logical scalar; for `"margotrs_fit"` inputs, allow reading a partial fit where some outcomes failed. Default `FALSE`. Refused when `TRUE` on non-`margotrs` inputs.
+#' @param allow_degraded Logical scalar; for `margotrs` inputs, allow reading rows with degraded exposure or nuisance laws. Default `FALSE`. Refused when `TRUE` on non-`margotrs` inputs.
 #'
 #' @return A data frame with columns `outcome`, `label`, `contrast`, `estimate`, `lower`, `upper`, `conf_level`, `type` (`"difference"` or `"ratio"`), `standard_error`, `se_source`, `family_size`, `mean_reference` and `mean_intervention` (estimated population means under the reference and intervention regimes, when available), and, when applicable, `interval_status` (for `margotrs` inputs), `evalue`, `evalue_bound`, `raw_estimate`, `raw_lower` and `raw_upper`.
 #'
@@ -89,10 +89,12 @@ margot_lmtp_effects <- function(x, contrast = NULL, outcomes = NULL, labels = NU
       outcomes = outcomes,
       allow_partial = allow_partial,
       allow_degraded = allow_degraded,
+      require_intervals = identical(se_source, "native"),
       tol = tol
     )
     mr <- parsed$rows
     type <- parsed$type
+    .margot_check_binary_standardised(mr, type, standardised)
     g <- if (type == "ratio") log else identity
     gi <- if (type == "ratio") exp else identity
     m <- if (adjust == "bonferroni") family_size else 1
@@ -119,9 +121,15 @@ margot_lmtp_effects <- function(x, contrast = NULL, outcomes = NULL, labels = NU
         stop("`family_size` (", family_size, ") is smaller than the ", length(unique(found)),
              " outcomes in contrast ", k, ".", call. = FALSE)
       }
-      rebuild <- se_source == "supplied" | abs(sub$conf_level - level) > 1e-12
-      lo <- ifelse(rebuild, gi(g(est) - z * se), sub$ci_low)
-      hi <- ifelse(rebuild, gi(g(est) + z * se), sub$ci_high)
+      if (se_source == "supplied") {
+        lo <- gi(g(est) - z * se)
+        hi <- gi(g(est) + z * se)
+      } else {
+        rebuild <- abs(sub$conf_level - level) > 1e-12
+        lo <- ifelse(rebuild, gi(g(est) - z * se), sub$ci_low)
+        hi <- ifelse(rebuild, gi(g(est) + z * se), sub$ci_high)
+      }
+      .margot_check_rebuilt_limits(lo, hi, type, context = paste0("contrast ", k))
       ref <- if ("reference_point" %in% names(sub)) as.numeric(sub$reference_point) else rep(NA_real_, length(est))
       shifted <- if ("policy_point" %in% names(sub)) as.numeric(sub$policy_point) else rep(NA_real_, length(est))
       out <- data.frame(
@@ -140,6 +148,10 @@ margot_lmtp_effects <- function(x, contrast = NULL, outcomes = NULL, labels = NU
       out
     })
   } else {
+    if (!is.null(estimand) || isTRUE(allow_partial) || isTRUE(allow_degraded)) {
+      stop("`estimand`, `allow_partial`, and `allow_degraded` apply only to `margotrs` inputs.",
+           call. = FALSE)
+    }
     if (is.data.frame(x)) {
       tables <- stats::setNames(list(x), paste0("combined_outcomes_", contrast %||% "contrast"))
       contrasts_obj <- NULL
@@ -296,7 +308,7 @@ margot_lmtp_effects <- function(x, contrast = NULL, outcomes = NULL, labels = NU
     } else {
       out$mean_reference <- out$mean_intervention <- NA_real_
     }
-  } else if (standardised) {
+  } else if (standardised && out$type[1L] == "difference") {
     out$mean_reference <- out$mean_intervention <- NA_real_
   }
   first <- c("outcome", "label", "contrast")

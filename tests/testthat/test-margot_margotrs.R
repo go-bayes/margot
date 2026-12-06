@@ -183,14 +183,26 @@ test_that("margot_margotrs_tables() bridges margotrs into margot_plot_ate / tabl
   expect_s3_class(tb, "data.frame")
   expect_type(txt, "character")
 
-  # non-standardised difference omits E-values
+  # non-standardised difference emits NA E-value columns and runs cleanly in margot_plot / *_ate
   raw_tabs <- margot_margotrs_tables(fit, standardised = FALSE)
-  expect_false("E_Value" %in% names(raw_tabs$combined_outcomes_shift_vs_natural))
+  raw_ctab <- raw_tabs$combined_outcomes_shift_vs_natural
+  expect_true(all(c("confidence_level", "E_Value", "E_Val_bound") %in% names(raw_ctab)))
+  expect_true(all(raw_ctab$confidence_level == 0.95))
+  expect_true(all(is.na(raw_ctab$E_Value)))
+  expect_true(all(is.na(raw_ctab$E_Val_bound)))
+  expect_s3_class(margot_plot_ate(raw_ctab, include_coefficients = FALSE), "ggplot")
+  expect_s3_class(margot_table_ate(raw_ctab, include_coefficients = FALSE), "data.frame")
+  expect_type(margot_interpret_ate(raw_ctab, include_coefficients = FALSE), "character")
+  expect_named(margot_plot(raw_ctab, include_coefficients = FALSE),
+               c("plot", "interpretation", "transformed_table"))
 
-  # risk ratio combined tables use ratio header and include E-values
+  # risk ratio combined tables use ratio header, record 95% coverage, and include E-values
   rr_tabs <- margot_margotrs_tables(make_margotrs_table_fixture("risk_ratio"))
   rtab <- rr_tabs$combined_outcomes_shift_vs_natural
-  expect_true(all(c("E[Y(1)]/E[Y(0)]", "2.5 %", "97.5 %", "E_Value", "E_Val_bound") %in% names(rtab)))
+  expect_true(all(c("E[Y(1)]/E[Y(0)]", "2.5 %", "97.5 %", "confidence_level", "E_Value", "E_Val_bound") %in% names(rtab)))
+  # custom alpha with adjust = "none" must keep the 95% CI label rather than mislabelling as 90%
+  rr_table_a10 <- margot_table_ate(rtab, type = "RR", alpha = 0.10, adjust = "none", include_coefficients = FALSE)
+  expect_true("95% CI lower" %in% names(rr_table_a10))
 })
 
 test_that("margotrs fail-closed safety guards and binding-trim warning fire correctly", {
@@ -242,6 +254,100 @@ test_that("margotrs fail-closed safety guards and binding-trim warning fire corr
   bad_se <- make_margotrs_table_fixture("risk_ratio")
   bad_se$se_scale <- "identity"
   expect_error(margot_lmtp_effects(bad_se), 'se_scale.*must be "log"')
+
+  # standardised = TRUE refused on binary risk differences
+  mixed_fit <- make_margotrs_fit_fixture(make_margotrs_table_fixture("mixed"))
+  expect_error(
+    margot_lmtp_effects(mixed_fit, estimand = "difference", standardised = TRUE),
+    "binary risk-difference"
+  )
+  expect_error(
+    margot_margotrs_tables(mixed_fit, estimand = "difference", standardised = TRUE),
+    "binary risk-difference"
+  )
+
+  # NA estimand refused rather than silently dropped
+  na_est <- base_tab
+  na_est$estimand[1L] <- NA_character_
+  expect_error(margot_lmtp_effects(na_est), "estimand.*non-empty character")
+
+  # missing or NA degradation columns refused unless allow_degraded = TRUE
+  no_deg <- base_tab[, setdiff(names(base_tab), "degraded_nuisance_laws"), drop = FALSE]
+  expect_error(margot_lmtp_effects(no_deg), "lacks degradation columns")
+  expect_s3_class(margot_lmtp_effects(no_deg, allow_degraded = TRUE), "data.frame")
+  na_deg <- base_tab
+  na_deg$degraded_exposure_laws[1L] <- NA_integer_
+  expect_error(margot_lmtp_effects(na_deg), "degradation counts contain missing or invalid")
+  expect_s3_class(margot_lmtp_effects(na_deg, allow_degraded = TRUE), "data.frame")
+
+  # distinct (policy, reference) pairs colliding on <policy>_vs_<reference> refused
+  col_tab <- rbind(
+    transform(base_tab[1L, , drop = FALSE], policy = "a_vs_b", reference = "c"),
+    transform(base_tab[2L, , drop = FALSE], policy = "a", reference = "b_vs_c")
+  )
+  expect_error(margot_lmtp_effects(col_tab), "collide on contrast key")
+
+  # extreme log SE overflowing rebuilt 95% ratio limits to 0 / Inf refused
+  extreme_rr <- make_margotrs_table_fixture("risk_ratio", conf_level = 0.50)
+  z50 <- stats::qnorm(0.75)
+  extreme_rr$std_error <- c(400, 0.06)
+  extreme_rr$ci_low[1L] <- exp(log(extreme_rr$estimate[1L]) - z50 * 400)
+  extreme_rr$ci_high[1L] <- exp(log(extreme_rr$estimate[1L]) + z50 * 400)
+  expect_error(margot_margotrs_tables(extreme_rr), "non-finite|underflowed")
+  expect_error(margot_lmtp_effects(extreme_rr), "non-finite|underflowed")
+
+  # margotrs-only arguments refused on bare combined tables
+  bare <- data.frame(
+    `E[Y(1)]-E[Y(0)]` = 0.1, `2.5 %` = 0.05, `97.5 %` = 0.15,
+    check.names = FALSE, row.names = "y1"
+  )
+  expect_error(margot_lmtp_effects(bare, estimand = "difference"), "apply only to `margotrs` inputs")
+  expect_error(margot_lmtp_effects(bare, allow_partial = TRUE), "apply only to `margotrs` inputs")
+  expect_error(margot_lmtp_effects(bare, allow_degraded = TRUE), "apply only to `margotrs` inputs")
+
+  # unknown interval_status and NA scale/se_scale/outcome fail closed with contract errors
+  bad_st <- base_tab
+  bad_st$interval_status[1L] <- "approximate_custom"
+  expect_error(margot_lmtp_effects(bad_st), "unknown margotrs `interval_status`")
+  bad_sc <- base_tab
+  bad_sc$scale[1L] <- NA_character_
+  expect_error(margot_lmtp_effects(bad_sc), "`scale` disagrees")
+  bad_out <- base_tab
+  bad_out$outcome[1L] <- NA_character_
+  expect_error(margot_lmtp_effects(bad_out), "non-empty `outcome`")
+
+  # mixed risk_ratio + mean_ratio table allows selecting binary outcome cleanly via outcomes
+  mr_mix <- rbind(
+    make_margotrs_table_fixture("risk_ratio"),
+    transform(make_margotrs_table_fixture("risk_ratio")[1L, , drop = FALSE],
+              outcome = "y_cont", outcome_kind = "continuous", estimand = "mean_ratio")
+  )
+  sel_bin <- margot_lmtp_effects(mr_mix, outcomes = c("y_smoke", "y_volunteer"))
+  expect_identical(sel_bin$outcome, c("y_smoke", "y_volunteer"))
+  expect_true(all(sel_bin$type == "ratio"))
+
+  # se_source = "supplied" works on point-only / unavailable-interval margotrs output
+  pt_only <- base_tab
+  pt_only$std_error <- NA_real_
+  pt_only$conf_level <- NA_real_
+  pt_only$ci_low <- NA_real_
+  pt_only$ci_high <- NA_real_
+  pt_only$interval_status <- "unavailable"
+  pt_only$unavailable_reasons <- "point_only_inference"
+  sup_se <- data.frame(
+    outcome = pt_only$outcome,
+    contrast = rep("shift_vs_natural", nrow(pt_only)),
+    standard_error = c(0.03, 0.025, 0.035),
+    stringsAsFactors = FALSE
+  )
+  eff_sup <- margot_lmtp_effects(pt_only, se_source = "supplied", standard_errors = sup_se)
+  expect_equal(eff_sup$standard_error, sup_se$standard_error)
+  expect_equal(eff_sup$lower, pt_only$estimate - stats::qnorm(0.975) * sup_se$standard_error, tolerance = 1e-12)
+
+  # standardised = TRUE on risk_ratio does not wipe probability-scale regime means
+  rr_keep <- margot_lmtp_effects(make_margotrs_table_fixture("risk_ratio"), standardised = TRUE)
+  expect_false(anyNA(rr_keep$mean_reference))
+  expect_false(anyNA(rr_keep$mean_intervention))
 })
 
 test_that("live margotrs 0.5.0 fit flows cleanly through margot reporting", {
@@ -292,15 +398,25 @@ test_that("live margotrs 0.5.0 fit flows cleanly through margot reporting", {
     out_dir = tmp, overwrite = TRUE
   )
 
-  eff_diff <- margot_lmtp_effects(fit, estimand = "difference", outcomes = c("y_cont", "y_bin"), standardised = TRUE)
-  expect_identical(eff_diff$outcome, c("y_cont", "y_bin"))
-  expect_identical(eff_diff$contrast, c("raise_vs_natural", "raise_vs_natural"))
-  expect_s3_class(margot_plot_effects(eff_diff, xlab = "Difference", width_mm = 120), "patchwork")
+  eff_cont <- margot_lmtp_effects(fit, estimand = "difference", outcomes = "y_cont", standardised = TRUE)
+  expect_identical(eff_cont$outcome, "y_cont")
+  expect_identical(eff_cont$contrast, "raise_vs_natural")
+  expect_s3_class(margot_plot_effects(eff_cont, xlab = "Difference", width_mm = 120), "patchwork")
+
+  # binary risk difference refuses standardised = TRUE, succeeds with standardised = FALSE
+  expect_error(
+    margot_lmtp_effects(fit, estimand = "difference", outcomes = c("y_cont", "y_bin"), standardised = TRUE),
+    "binary risk-difference"
+  )
+  eff_both_raw <- margot_lmtp_effects(fit, estimand = "difference", outcomes = c("y_cont", "y_bin"), standardised = FALSE)
+  expect_identical(eff_both_raw$outcome, c("y_cont", "y_bin"))
 
   eff_rr <- margot_lmtp_effects(fit, estimand = "risk_ratio")
   expect_identical(eff_rr$outcome, "y_bin")
   expect_identical(eff_rr$type, "ratio")
 
-  tabs <- margot_margotrs_tables(fit, estimand = "difference", standardised = TRUE)
-  expect_s3_class(margot_plot_ate(tabs$combined_outcomes_raise_vs_natural, include_coefficients = FALSE), "ggplot")
+  tabs_cont <- margot_margotrs_tables(fit, estimand = "difference", outcomes = "y_cont", standardised = TRUE)
+  expect_s3_class(margot_plot_ate(tabs_cont$combined_outcomes_raise_vs_natural, include_coefficients = FALSE), "ggplot")
+  tabs_raw <- margot_margotrs_tables(fit, estimand = "difference", outcomes = c("y_cont", "y_bin"), standardised = FALSE)
+  expect_s3_class(margot_plot_ate(tabs_raw$combined_outcomes_raise_vs_natural, include_coefficients = FALSE), "ggplot")
 })

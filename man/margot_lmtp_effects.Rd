@@ -27,7 +27,7 @@ margot_lmtp_effects(
 
 \item{contrast}{Contrast names to keep (for example \code{"lower_vs_null"} or \code{"shift_vs_natural"}), matching the suffix of \verb{combined_outcomes_<contrast>} or \code{"<policy>_vs_<reference>"} for \code{margotrs} inputs. \code{NULL} keeps every contrast of the full output; for a bare table it names the contrast (default \code{"contrast"}).}
 
-\item{outcomes}{Outcomes that must be present. The call stops if any is missing, because a table can lack an outcome that was expected.}
+\item{outcomes}{Outcomes that must be present. The call stops if any is missing, because a table can lack an outcome that was expected. For \code{margotrs} inputs, \code{outcomes} also subsets and orders the retained rows.}
 
 \item{labels}{Named character vector of display labels, keyed by outcome. Defaults to the outcome names.}
 
@@ -47,11 +47,11 @@ margot_lmtp_effects(
 
 \item{tol}{Numerical tolerance for the consistency checks.}
 
-\item{estimand}{Optional contrast estimand for \code{margotrs} inputs: \code{"difference"} or \code{"risk_ratio"}. Required when a \code{margotrs} input contains both difference and risk-ratio rows (for example, binary outcomes fitted with \code{request_risk_ratio = TRUE}). Ignored for \code{margot_lmtp()} and bare-table inputs.}
+\item{estimand}{Optional contrast estimand for \code{margotrs} inputs: \code{"difference"} or \code{"risk_ratio"}. Required when a \code{margotrs} input contains both difference and risk-ratio rows (for example, binary outcomes fitted with \code{request_risk_ratio = TRUE}). Refused on non-\code{margotrs} inputs.}
 
-\item{allow_partial}{Logical scalar; for \code{"margotrs_fit"} inputs, allow reading a partial fit where some outcomes failed. Default \code{FALSE}.}
+\item{allow_partial}{Logical scalar; for \code{"margotrs_fit"} inputs, allow reading a partial fit where some outcomes failed. Default \code{FALSE}. Refused when \code{TRUE} on non-\code{margotrs} inputs.}
 
-\item{allow_degraded}{Logical scalar; for \code{margotrs} inputs, allow reading rows with degraded exposure or nuisance laws. Default \code{FALSE}.}
+\item{allow_degraded}{Logical scalar; for \code{margotrs} inputs, allow reading rows with degraded exposure or nuisance laws. Default \code{FALSE}. Refused when \code{TRUE} on non-\code{margotrs} inputs.}
 }
 \value{
 A data frame with columns \code{outcome}, \code{label}, \code{contrast}, \code{estimate}, \code{lower}, \code{upper}, \code{conf_level}, \code{type} (\code{"difference"} or \code{"ratio"}), \code{standard_error}, \code{se_source}, \code{family_size}, \code{mean_reference} and \code{mean_intervention} (estimated population means under the reference and intervention regimes, when available), and, when applicable, \code{interval_status} (for \code{margotrs} inputs), \code{evalue}, \code{evalue_bound}, \code{raw_estimate}, \code{raw_lower} and \code{raw_upper}.
@@ -71,7 +71,7 @@ returns anything.
 \details{
 With the full \code{\link[=margot_lmtp]{margot_lmtp()}} output, standard errors and the regime means come from lmtp's contrast objects (\code{x$contrasts}). Each table interval must equal g(estimate) -/+ 1.96 SE from those objects, where g is the identity for differences and the log for ratios; lmtp reports the standard error of a ratio on the log scale. With a bare combined table, the standard error is recovered from the 95\% interval, which must be a symmetric Wald interval (on the log scale for ratios); an asymmetric interval is refused rather than recentred. A ratio in a bare table is read as a risk ratio; odds ratios (\code{contrast_scale = "or"} in \code{\link[=margot_lmtp]{margot_lmtp()}}) are refused when the contrast objects show them, because the E-value and the regime-mean interpretation used here assume risk ratios.
 
-With a \code{"margotrs_fit"} object or a tidy \code{margotrs} contrast table, the function reads \code{estimate}, \code{std_error}, \code{se_scale}, \code{conf_level}, \code{ci_low}, \code{ci_high}, \code{policy_point}, \code{reference_point}, and \code{interval_status} directly from the summary contract without loading influence functions or requiring the \code{lmtp} package. Contrasts are named \code{"<policy>_vs_<reference>"}. Partial fits, degraded exposure or nuisance laws, unavailable intervals, and unsupported \code{"mean_ratio"} contrasts are refused unless explicitly overridden where permitted (\code{allow_partial}, \code{allow_degraded}). When any retained interval is marked \code{"approximate_binding_trim"}, a warning is emitted and the \code{interval_status} column is preserved on the returned table.
+With a \code{"margotrs_fit"} object or a tidy \code{margotrs} contrast table, the function reads \code{estimate}, \code{std_error}, \code{se_scale}, \code{conf_level}, \code{ci_low}, \code{ci_high}, \code{policy_point}, \code{reference_point}, and \code{interval_status} directly from the summary contract without calling \code{lmtp} or loading influence functions. Contrasts are named \code{"<policy>_vs_<reference>"}. Partial fits, missing or positive degraded exposure/nuisance counts, unavailable intervals, contrast-key collisions, unsupported \code{"mean_ratio"} contrasts, and \code{standardised = TRUE} on binary risk-difference rows are refused unless explicitly overridden where permitted (\code{allow_partial}, \code{allow_degraded}). When any retained interval is marked \code{"approximate_binding_trim"}, a warning is emitted and the \code{interval_status} column is preserved on the returned table (downstream \code{\link[=margot_plot_effects]{margot_plot_effects()}} does not automatically print a footnote for it).
 
 Under \code{adjust = "bonferroni"} the interval is g^-1(g(estimate) -/+ z SE) with z = qnorm(1 - alpha / (2 m)) and m = \code{family_size}. The family size is required, so that the correction follows the registered family of outcomes rather than the number of rows in a table.
 
