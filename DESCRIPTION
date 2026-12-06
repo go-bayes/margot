@@ -1,7 +1,7 @@
 Package: margot
 Type: Package
 Title: MARGinal Observational Treatment-effects
-Version: 1.4.0
+Version: 1.5.0
 Authors@R: person("Joseph A", "Bulbulia", email = "joseph.bulbulia@gmail.com", role = c("aut", "cre"))
 Author: Joseph A Bulbulia [aut, cre]
 Maintainer: Joseph A Bulbulia <joseph.bulbulia@gmail.com>
@@ -64,6 +64,7 @@ Imports:
 Suggests:
     clarify,
     EValue,
+    margotrs (>= 0.5.0),
     MatchThem,
     parallelly,
     ragg,
