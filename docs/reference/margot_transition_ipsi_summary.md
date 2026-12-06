@@ -154,7 +154,7 @@ margot_transition_ipsi_summary(transitions)
 #>         paste(report, collapse = "\n")
 #>     }
 #> }
-#> <bytecode: 0x76fe097188>
-#> <environment: 0x76fe0964a0>
+#> <bytecode: 0x7c274224a0>
+#> <environment: 0x7c27423188>
 #> 
 ```
