@@ -330,7 +330,9 @@
 - [`margot_plot()`](https://go-bayes.github.io/margot/reference/margot_plot.md)
   : Create a Margot Plot with Proper Multiplicity Correction
 - [`margot_lmtp_effects()`](https://go-bayes.github.io/margot/reference/margot_lmtp_effects.md)
-  : Tidy effects table from margot_lmtp() output
+  : Tidy effects table from margot_lmtp() or margotrs output
+- [`margot_margotrs_tables()`](https://go-bayes.github.io/margot/reference/margot_margotrs_tables.md)
+  : Convert margotrs results into margot combined tables
 - [`margot_plot_effects()`](https://go-bayes.github.io/margot/reference/margot_plot_effects.md)
   : Publication forest figure of estimated effects
 - [`margot_save_effects_plot()`](https://go-bayes.github.io/margot/reference/margot_save_effects_plot.md)
@@ -377,6 +379,8 @@
   : Create summary plot for cross-validation heterogeneity results
 - [`margot_plot_lmtp_learners()`](https://go-bayes.github.io/margot/reference/margot_plot_lmtp_learners.md)
   : Plot Super Learner weights for LMTP nuisance fits
+- [`margot_target_trial_figure()`](https://go-bayes.github.io/margot/reference/margot_target_trial_figure.md)
+  : Draw a Target-Trial Figure for a Shift Analysis
 - [`margot_plot_decision_tree()`](https://go-bayes.github.io/margot/reference/margot_plot_decision_tree.md)
   : Plot a stored policy assignment tree
 - [`margot_view_lmtp_structure()`](https://go-bayes.github.io/margot/reference/margot_view_lmtp_structure.md)

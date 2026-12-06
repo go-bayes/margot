@@ -1,8 +1,16 @@
-# Tidy effects table from margot_lmtp() output
+# Tidy effects table from margot_lmtp() or margotrs output
 
 Converts the output of
 [`margot_lmtp()`](https://go-bayes.github.io/margot/reference/margot_lmtp.md),
-or one of its combined tables, into the tidy effects table that
+a bare combined table, a `"margotrs_fit"` object from
+[`margotrs::margotrs_lmtp_paired()`](https://rdrr.io/pkg/margotrs/man/margotrs_lmtp_paired.html)
+/
+[`margotrs::margotrs_read()`](https://rdrr.io/pkg/margotrs/man/margotrs_read.html),
+or a tidy contrast table from
+[`margotrs::margotrs_contrast()`](https://rdrr.io/pkg/margotrs/man/margotrs_contrast.html)
+/
+[`margotrs::margotrs_effects()`](https://rdrr.io/pkg/margotrs/man/margotrs_effects.html)
+into the tidy effects table that
 [`margot_plot_effects()`](https://go-bayes.github.io/margot/reference/margot_plot_effects.md)
 draws: one row per outcome and contrast, with the estimate, interval
 limits, confidence level and scale. Intervals are rebuilt from standard
@@ -25,7 +33,10 @@ margot_lmtp_effects(
   standard_errors = NULL,
   scale_info = NULL,
   standardised = FALSE,
-  tol = 1e-06
+  tol = 1e-06,
+  estimand = NULL,
+  allow_partial = FALSE,
+  allow_degraded = FALSE
 )
 ```
 
@@ -35,21 +46,27 @@ margot_lmtp_effects(
 
   Output of
   [`margot_lmtp()`](https://go-bayes.github.io/margot/reference/margot_lmtp.md)
-  (a list with `combined_tables` and `contrasts`), or one combined table
+  (a list with `combined_tables` and `contrasts`), one combined table
   with columns `"E[Y(1)]-E[Y(0)]"` or `"E[Y(1)]/E[Y(0)]"`, `"2.5 %"` and
-  `"97.5 %"`, and outcomes as row names.
+  `"97.5 %"`, and outcomes as row names, a `"margotrs_fit"` object, or a
+  tidy data frame from
+  [`margotrs::margotrs_contrast()`](https://rdrr.io/pkg/margotrs/man/margotrs_contrast.html)
+  /
+  [`margotrs::margotrs_effects()`](https://rdrr.io/pkg/margotrs/man/margotrs_effects.html).
 
 - contrast:
 
-  Contrast names to keep (for example `"lower_vs_null"`), matching the
-  suffix of `combined_outcomes_<contrast>`. `NULL` keeps every contrast
-  of the full output; for a bare table it names the contrast (default
-  `"contrast"`).
+  Contrast names to keep (for example `"lower_vs_null"` or
+  `"shift_vs_natural"`), matching the suffix of
+  `combined_outcomes_<contrast>` or `"<policy>_vs_<reference>"` for
+  `margotrs` inputs. `NULL` keeps every contrast of the full output; for
+  a bare table it names the contrast (default `"contrast"`).
 
 - outcomes:
 
   Outcomes that must be present. The call stops if any is missing,
-  because a table can lack an outcome that was expected.
+  because a table can lack an outcome that was expected. For `margotrs`
+  inputs, `outcomes` also subsets and orders the retained rows.
 
 - labels:
 
@@ -71,8 +88,9 @@ margot_lmtp_effects(
 
 - se_source:
 
-  `"native"` (lmtp's standard errors, or those implied by a bare table's
-  interval) or `"supplied"` (the `standard_errors` argument).
+  `"native"` (the estimator's standard errors, or those implied by a
+  bare table's interval) or `"supplied"` (the `standard_errors`
+  argument).
 
 - standard_errors:
 
@@ -103,14 +121,34 @@ margot_lmtp_effects(
 
   Numerical tolerance for the consistency checks.
 
+- estimand:
+
+  Optional contrast estimand for `margotrs` inputs: `"difference"` or
+  `"risk_ratio"`. Required when a `margotrs` input contains both
+  difference and risk-ratio rows (for example, binary outcomes fitted
+  with `request_risk_ratio = TRUE`). Refused on non-`margotrs` inputs.
+
+- allow_partial:
+
+  Logical scalar; for `"margotrs_fit"` inputs, allow reading a partial
+  fit where some outcomes failed. Default `FALSE`. Refused when `TRUE`
+  on non-`margotrs` inputs.
+
+- allow_degraded:
+
+  Logical scalar; for `margotrs` inputs, allow reading rows with
+  degraded exposure or nuisance laws. Default `FALSE`. Refused when
+  `TRUE` on non-`margotrs` inputs.
+
 ## Value
 
 A data frame with columns `outcome`, `label`, `contrast`, `estimate`,
 `lower`, `upper`, `conf_level`, `type` (`"difference"` or `"ratio"`),
 `standard_error`, `se_source`, `family_size`, `mean_reference` and
 `mean_intervention` (estimated population means under the reference and
-intervention regimes, when available), and, when computed, `evalue`,
-`evalue_bound`, `raw_estimate`, `raw_lower` and `raw_upper`.
+intervention regimes, when available), and, when applicable,
+`interval_status` (for `margotrs` inputs), `evalue`, `evalue_bound`,
+`raw_estimate`, `raw_lower` and `raw_upper`.
 
 ## Details
 
@@ -129,6 +167,22 @@ recentred. A ratio in a bare table is read as a risk ratio; odds ratios
 are refused when the contrast objects show them, because the E-value and
 the regime-mean interpretation used here assume risk ratios.
 
+With a `"margotrs_fit"` object or a tidy `margotrs` contrast table, the
+function reads `estimate`, `std_error`, `se_scale`, `conf_level`,
+`ci_low`, `ci_high`, `policy_point`, `reference_point`, and
+`interval_status` directly from the summary contract without calling
+`lmtp` or loading influence functions. Contrasts are named
+`"<policy>_vs_<reference>"`. Partial fits, missing or positive degraded
+exposure/nuisance counts, unavailable intervals, contrast-key
+collisions, unsupported `"mean_ratio"` contrasts, and
+`standardised = TRUE` on binary risk-difference rows are refused unless
+explicitly overridden where permitted (`allow_partial`,
+`allow_degraded`). When any retained interval is marked
+`"approximate_binding_trim"`, a warning is emitted and the
+`interval_status` column is preserved on the returned table (downstream
+[`margot_plot_effects()`](https://go-bayes.github.io/margot/reference/margot_plot_effects.md)
+does not automatically print a footnote for it).
+
 Under `adjust = "bonferroni"` the interval is g^-1(g(estimate) -/+ z SE)
 with z = qnorm(1 - alpha / (2 m)) and m = `family_size`. The family size
 is required, so that the correction follows the registered family of
@@ -143,7 +197,8 @@ outcome. margot's own E-value columns are not passed through.
 ## See also
 
 [`margot_plot_effects()`](https://go-bayes.github.io/margot/reference/margot_plot_effects.md),
-[`margot_save_effects_plot()`](https://go-bayes.github.io/margot/reference/margot_save_effects_plot.md)
+[`margot_save_effects_plot()`](https://go-bayes.github.io/margot/reference/margot_save_effects_plot.md),
+[`margot_margotrs_tables()`](https://go-bayes.github.io/margot/reference/margot_margotrs_tables.md)
 
 ## Examples
 

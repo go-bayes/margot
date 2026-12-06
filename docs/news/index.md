@@ -1,5 +1,73 @@
 # Changelog
 
+## \[2026-12-07\] margot 1.5.0
+
+- New: `margotrs 0.5.0` integration for Rust LMTP fits without calling
+  `lmtp` or loading influence functions.
+  [`margot_lmtp_effects()`](https://go-bayes.github.io/margot/reference/margot_lmtp_effects.md)
+  now accepts `"margotrs_fit"` objects (from
+  [`margotrs::margotrs_lmtp_paired()`](https://rdrr.io/pkg/margotrs/man/margotrs_lmtp_paired.html)
+  or
+  [`margotrs::margotrs_read()`](https://rdrr.io/pkg/margotrs/man/margotrs_read.html))
+  and 23-column tidy contrast data frames (from
+  [`margotrs::margotrs_contrast()`](https://rdrr.io/pkg/margotrs/man/margotrs_contrast.html)
+  or
+  [`margotrs::margotrs_effects()`](https://rdrr.io/pkg/margotrs/man/margotrs_effects.html)),
+  returning the canonical tidy effects table for
+  [`margot_plot_effects()`](https://go-bayes.github.io/margot/reference/margot_plot_effects.md)
+  and
+  [`margot_save_effects_plot()`](https://go-bayes.github.io/margot/reference/margot_save_effects_plot.md)
+  with Bonferroni intervals, E-values, `scale_info` back-transformation,
+  regime means, and preserved `interval_status`. A new helper
+  [`margot_margotrs_tables()`](https://go-bayes.github.io/margot/reference/margot_margotrs_tables.md)
+  converts the same `margotrs` inputs into named combined tables
+  (`combined_outcomes_<policy>_vs_<reference>`) carrying
+  `confidence_level = 0.95` and compatible with
+  [`margot_plot()`](https://go-bayes.github.io/margot/reference/margot_plot.md),
+  [`margot_plot_ate()`](https://go-bayes.github.io/margot/reference/margot_plot_ate.md),
+  [`margot_table_ate()`](https://go-bayes.github.io/margot/reference/margot_table_ate.md),
+  [`margot_interpret_ate()`](https://go-bayes.github.io/margot/reference/margot_interpret_ate.md),
+  [`margot_bind_tables()`](https://go-bayes.github.io/margot/reference/margot_bind_tables.md),
+  and
+  [`margot_correct_combined_table()`](https://go-bayes.github.io/margot/reference/margot_correct_combined_table.md).
+  Both entry points enforce `margotrs`’s fail-closed safeguards on
+  partial fits (`allow_partial`), missing or positive degraded
+  exposure/nuisance counts (`allow_degraded`), unavailable intervals,
+  contrast-key collisions, mixed estimands (`estimand = "difference"` or
+  `"risk_ratio"`), unsupported `"mean_ratio"` ratios, and
+  `standardised = TRUE` on binary risk differences, and warn explicitly
+  when any retained interval is marked `"approximate_binding_trim"`.
+  `margotrs (>= 0.5.0)` is added to `Suggests`.
+
+- [`margot_naive_regressions()`](https://go-bayes.github.io/margot/reference/margot_naive_regressions.md)
+  takes survey weights through a new `weights` argument: a column name
+  in `data` or a numeric vector with one value per row. Weighted fits
+  are weighted least squares with design-based standard errors and
+  intervals that equal
+  [`survey::svyglm()`](https://rdrr.io/pkg/survey/man/svyglm.html) under
+  `svydesign(ids = ~1, weights = ~w)`; `survey` is not a dependency. A
+  missing, zero, negative or infinite weight stops the function with an
+  error of class `margot_error_invalid_input`. `weights = NULL`, the
+  default, reproduces the earlier unweighted output. Fixed: a negative
+  `coefficient_scale`, such as -1 for a one-unit reduction, returned the
+  interval limits reversed and a negative standard error; the limits are
+  now in order and the standard error is scaled by the absolute value.
+  The function now has tests.
+
+- [`margot_target_trial_figure()`](https://go-bayes.github.io/margot/reference/margot_target_trial_figure.md)
+  writes the TikZ source of a target-trial figure for a modified
+  treatment policy analysis: two arms, the same hypothetical
+  participants in each, and a mark wherever a shift function changes an
+  observed value. The function applies the supplied shift functions
+  itself, so the drawn values come from the analysis code, and it
+  returns them in a table for checking. It can build the PDF when
+  `pdflatex` is available, and a 300 dpi PNG when `pdftoppm` is too.
+  This first version draws estimation figures for two arms and up to
+  three participants. A time without a usable exposure measurement is
+  left out of `times`, and `time_labels` says which measurements each
+  remaining column carries. Theory figures and arm SWIGs are not yet
+  drawn.
+
 ## \[2026-11-08\] margot 1.4.0
 
 - `here_read_arrow(..., lazy = TRUE)` opens an Arrow Dataset without
@@ -951,7 +1019,7 @@
   projection-weight concentration, harmonisation, model provenance, and
   uncertainty without an accept-or-reject classification.
 - [`margot_lmtp_analysis_weight_report()`](https://go-bayes.github.io/margot/reference/margot_lmtp_analysis_weight_report.md)
-  reports the full weight $w_{i}\prod_{t}r_{it}^{A,C}(d)$ at each
+  reports the full weight $`w_i\prod_t r_{it}^{A,C}(d)`$ at each
   longitudinal node. Zero weights remain in the distribution and the
   denominator for the Kish effective-sample-size fraction; the report
   also gives top-weight shares, exact zero and missingness causes, and
@@ -1303,7 +1371,7 @@ now.
   [`margot_lmtp()`](https://go-bayes.github.io/margot/reference/margot_lmtp.md)
   remains the exploratory batch driver and is documented as outside the
   registered workflow, which runs through
-  `margot.lmtp::margot_lmtp_estimate()`.
+  [`margot.lmtp::margot_lmtp_estimate()`](https://rdrr.io/pkg/margot.lmtp/man/margot_lmtp_estimate.html).
 - `margot.lmtp` joins Suggests. Every path that needs it guards with
   [`requireNamespace()`](https://rdrr.io/r/base/ns-load.html) and errors
   with class `margot_error_missing_dependency` when it is absent.
@@ -1694,9 +1762,10 @@ welfare maximisation.
   now round-trip arbitrary R objects, not just data frames. Tabular
   inputs are written as native parquet; everything else (lists, fitted
   models, ggplots, lmtp/grf result objects) is wrapped in a single-row
-  “margot envelope” parquet via `qs2::qs_serialize()` and transparently
-  restored on read. Existing parquet files written by earlier margot
-  versions still read identically.
+  “margot envelope” parquet via
+  [`qs2::qs_serialize()`](https://rdrr.io/pkg/qs2/man/qs_serialize.html)
+  and transparently restored on read. Existing parquet files written by
+  earlier margot versions still read identically.
 - `qs` is demoted from `Imports` to `Suggests`. Fresh installs of margot
   no longer require `qs`, which is important on R 4.6+ where `qs` cannot
   be built (CRAN-archived; uses removed R-internals symbols). `qs2` is
@@ -1818,7 +1887,7 @@ welfare maximisation.
 - [`margot_plot()`](https://go-bayes.github.io/margot/reference/margot_plot.md)
   Bonferroni reporting text now states the number of comparisons
   explicitly (e.g., “adjusted for 20 comparisons using Bonferroni
-  correction”). Previously the text reported only “$\alpha$ = 0.05”,
+  correction”). Previously the text reported only “$`\alpha`$ = 0.05”,
   which could be misread as the unadjusted per-comparison threshold.
 
 ## \[2026-03-01\] margot 1.0.303
@@ -2386,8 +2455,8 @@ welfare maximisation.
 - Censoring wording clarified: “censoring to next wave” for intermediate
   waves, “censoring end of study” for the final exposure; shift
   summaries show “censoring (zeros across person‑time)”.
-- LaTeX sanitisation of common glyphs in generated text ($\rightarrow$,
-  $\pm$, $\geq$, $\leq$, $\approx$, $\times$).
+- LaTeX sanitisation of common glyphs in generated text ($`\to`$,
+  $`\pm`$, $`\ge`$, $`\le`$, $`\approx`$, $`\times`$).
 - [`margot_plot_lmtp_overlap_grid()`](https://go-bayes.github.io/margot/reference/margot_plot_lmtp_overlap_grid.md):
   suppress deprecated `layout` warning unless `layout` is explicitly
   supplied.
@@ -2661,8 +2730,7 @@ welfare maximisation.
   (uncensored observations).”
 - [`margot_interpret_lmtp_positivity()`](https://go-bayes.github.io/margot/reference/margot_interpret_lmtp_positivity.md):
   detailed diagnostics (`include_diagnostics = TRUE`) now use `*_pos`
-  columns (range_pos, mean_pos, sd_pos, cv_pos, q**pos, p_gt**\_pos)
-  from
+  columns (range_pos, mean_pos, sd_pos, cv_pos, qpos, p_gt\_pos) from
   [`margot_lmtp_positivity()`](https://go-bayes.github.io/margot/reference/margot_lmtp_positivity.md)
   and display “Censoring rate” separately.
 - Per-shift lines now clearly distinguish censoring rate from uncensored
@@ -5667,10 +5735,9 @@ fixes.
 
   - Internal check now uses
 
-    ``` r
-    cols_check <- c(col, future_cols)
-    ok         <- rowSums(!is.na(out[, cols_check, drop = FALSE])) > 0
-    ```
+    \
+    `cols_check`` ``<-`` `[`c`](https://rdrr.io/r/base/c.html)`(``col``, ``future_cols``)`\
+    `ok``         ``<-`` `[`rowSums`](https://rdrr.io/r/base/colSums.html)`(``!`[`is.na`](https://rdrr.io/r/base/NA.html)`(``out``[``, ``cols_check``, drop ``=`` ``FALSE``]``)``)`` ``>`` ``0`
 
     to align behaviour with the documentation.
 - `margot_wide_impute_machine()` print flags now set to true
@@ -6348,11 +6415,11 @@ fixes.
 
 - [`margot_censor()`](https://go-bayes.github.io/margot/reference/margot_censor.md):
   censoring is conditional on both the condition and the wave: if
-  $\texttt{𝚌𝚎𝚗𝚜𝚘𝚛\_𝚏𝚒𝚗𝚊𝚕\_𝚠𝚊𝚟𝚎 = 𝙵𝙰𝙻𝚂𝙴}$ then rows in the final wave
-  (determined as $\texttt{𝚖𝚊𝚡(𝚍𝚝[[𝚠𝚊𝚟𝚎\_𝚟𝚊𝚛]])}$) are preserved (default
-  behaviour). This allows for estimating a per-protocal effect where
-  changing a censoring condition is part of the causal effect of the
-  intervention for the population at baseline.
+  $`\texttt{censor_final_wave = FALSE}`$ then rows in the final wave
+  (determined as $`\texttt{max(dt[[wave_var]])}`$) are preserved
+  (default behaviour). This allows for estimating a per-protocal effect
+  where changing a censoring condition is part of the causal effect of
+  the intervention for the population at baseline.
 
 ## \[2025-03-05\] margot 0.3.1.2
 
@@ -7854,8 +7921,8 @@ warnings. They will be removed in a future version of the package.
 - Censoring wording clarified: “censoring to next wave” for intermediate
   waves, “censoring end of study” for the final exposure; shift
   summaries show “censoring (zeros across person‑time)”.
-- LaTeX sanitisation of common glyphs in generated text ($\rightarrow$,
-  $\pm$, $\geq$, $\leq$, $\approx$, $\times$).
+- LaTeX sanitisation of common glyphs in generated text ($`\to`$,
+  $`\pm`$, $`\ge`$, $`\le`$, $`\approx`$, $`\times`$).
 - [`margot_plot_lmtp_overlap_grid()`](https://go-bayes.github.io/margot/reference/margot_plot_lmtp_overlap_grid.md):
   suppress deprecated `layout` warning unless `layout` is explicitly
   supplied.

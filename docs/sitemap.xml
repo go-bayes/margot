@@ -1,5 +1,6 @@
 <urlset xmlns = 'http://www.sitemaps.org/schemas/sitemap/0.9'>
 <url><loc>https://go-bayes.github.io/margot/404.html</loc></url>
+<url><loc>https://go-bayes.github.io/margot/AGENTS.html</loc></url>
 <url><loc>https://go-bayes.github.io/margot/LICENSE.html</loc></url>
 <url><loc>https://go-bayes.github.io/margot/articles/ate-reporting-scales.html</loc></url>
 <url><loc>https://go-bayes.github.io/margot/articles/index.html</loc></url>
@@ -182,6 +183,7 @@
 <url><loc>https://go-bayes.github.io/margot/reference/margot_load_boilerplate.html</loc></url>
 <url><loc>https://go-bayes.github.io/margot/reference/margot_log_transform_vars.html</loc></url>
 <url><loc>https://go-bayes.github.io/margot/reference/margot_make_tables.html</loc></url>
+<url><loc>https://go-bayes.github.io/margot/reference/margot_margotrs_tables.html</loc></url>
 <url><loc>https://go-bayes.github.io/margot/reference/margot_model_evalue.html</loc></url>
 <url><loc>https://go-bayes.github.io/margot/reference/margot_model_tab.html</loc></url>
 <url><loc>https://go-bayes.github.io/margot/reference/margot_multi_evalue.html</loc></url>
@@ -309,6 +311,7 @@
 <url><loc>https://go-bayes.github.io/margot/reference/margot_table_policy_value.html</loc></url>
 <url><loc>https://go-bayes.github.io/margot/reference/margot_table_treated_only.html</loc></url>
 <url><loc>https://go-bayes.github.io/margot/reference/margot_target_projection_report.html</loc></url>
+<url><loc>https://go-bayes.github.io/margot/reference/margot_target_trial_figure.html</loc></url>
 <url><loc>https://go-bayes.github.io/margot/reference/margot_text_policy_leaf_effects.html</loc></url>
 <url><loc>https://go-bayes.github.io/margot/reference/margot_text_policy_tree.html</loc></url>
 <url><loc>https://go-bayes.github.io/margot/reference/margot_text_policy_value_gain.html</loc></url>
