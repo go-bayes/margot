@@ -303,7 +303,9 @@ test_that("margotrs fail-closed safety guards and binding-trim warning fire corr
   )
   expect_error(margot_lmtp_effects(bare, estimand = "difference"), "apply only to `margotrs` inputs")
   expect_error(margot_lmtp_effects(bare, allow_partial = TRUE), "apply only to `margotrs` inputs")
+  expect_error(margot_lmtp_effects(bare, allow_partial = NA), "apply only to `margotrs` inputs")
   expect_error(margot_lmtp_effects(bare, allow_degraded = TRUE), "apply only to `margotrs` inputs")
+  expect_error(margot_lmtp_effects(bare, allow_degraded = NA), "apply only to `margotrs` inputs")
 
   # unknown interval_status and NA scale/se_scale/outcome fail closed with contract errors
   bad_st <- base_tab

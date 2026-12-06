@@ -13,7 +13,7 @@
 #'
 #' With the full [margot_lmtp()] output, standard errors and the regime means come from lmtp's contrast objects (`x$contrasts`). Each table interval must equal g(estimate) -/+ 1.96 SE from those objects, where g is the identity for differences and the log for ratios; lmtp reports the standard error of a ratio on the log scale. With a bare combined table, the standard error is recovered from the 95% interval, which must be a symmetric Wald interval (on the log scale for ratios); an asymmetric interval is refused rather than recentred. A ratio in a bare table is read as a risk ratio; odds ratios (`contrast_scale = "or"` in [margot_lmtp()]) are refused when the contrast objects show them, because the E-value and the regime-mean interpretation used here assume risk ratios.
 #'
-#' With a `"margotrs_fit"` object or a tidy `margotrs` contrast table, the function reads `estimate`, `std_error`, `se_scale`, `conf_level`, `ci_low`, `ci_high`, `policy_point`, `reference_point`, and `interval_status` directly from the summary contract without calling `lmtp` or loading influence functions. Contrasts are named `"<policy>_vs_<reference>"`. Partial fits, missing or positive degraded exposure/nuisance counts, unavailable intervals, contrast-key collisions, unsupported `"mean_ratio"` contrasts, and `standardised = TRUE` on binary risk-difference rows are refused unless explicitly overridden where permitted (`allow_partial`, `allow_degraded`). When any retained interval is marked `"approximate_binding_trim"`, a warning is emitted and the `interval_status` column is preserved on the returned table (downstream [margot_plot_effects()] does not automatically print a footnote for it).
+#' With a `"margotrs_fit"` object or a tidy `margotrs` contrast table, the function reads `estimate`, `std_error`, `se_scale`, `conf_level`, `ci_low`, `ci_high`, `policy_point`, `reference_point`, and `interval_status` directly from the summary contract without calling `lmtp` or loading influence functions. Contrasts are named `"<policy>_vs_<reference>"`. Partial fits, missing or positive degraded exposure/nuisance counts, unavailable intervals (unless `se_source = "supplied"`), contrast-key collisions, unsupported `"mean_ratio"` contrasts, and `standardised = TRUE` on binary risk-difference rows are refused unless explicitly overridden where permitted (`allow_partial`, `allow_degraded`). The `interval_status` column preserves the upstream `margotrs` status even when intervals are rebuilt from `se_source = "supplied"`. When any retained interval is marked `"approximate_binding_trim"`, a warning is emitted and the `interval_status` column is preserved on the returned table (downstream [margot_plot_effects()] does not automatically print a footnote for it).
 #'
 #' Under `adjust = "bonferroni"` the interval is g^-1(g(estimate) -/+ z SE) with z = qnorm(1 - alpha / (2 m)) and m = `family_size`. The family size is required, so that the correction follows the registered family of outcomes rather than the number of rows in a table.
 #'
@@ -148,7 +148,7 @@ margot_lmtp_effects <- function(x, contrast = NULL, outcomes = NULL, labels = NU
       out
     })
   } else {
-    if (!is.null(estimand) || isTRUE(allow_partial) || isTRUE(allow_degraded)) {
+    if (!is.null(estimand) || !identical(allow_partial, FALSE) || !identical(allow_degraded, FALSE)) {
       stop("`estimand`, `allow_partial`, and `allow_degraded` apply only to `margotrs` inputs.",
            call. = FALSE)
     }

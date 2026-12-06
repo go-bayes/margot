@@ -173,12 +173,14 @@ function reads `estimate`, `std_error`, `se_scale`, `conf_level`,
 `interval_status` directly from the summary contract without calling
 `lmtp` or loading influence functions. Contrasts are named
 `"<policy>_vs_<reference>"`. Partial fits, missing or positive degraded
-exposure/nuisance counts, unavailable intervals, contrast-key
-collisions, unsupported `"mean_ratio"` contrasts, and
-`standardised = TRUE` on binary risk-difference rows are refused unless
-explicitly overridden where permitted (`allow_partial`,
-`allow_degraded`). When any retained interval is marked
-`"approximate_binding_trim"`, a warning is emitted and the
+exposure/nuisance counts, unavailable intervals (unless
+`se_source = "supplied"`), contrast-key collisions, unsupported
+`"mean_ratio"` contrasts, and `standardised = TRUE` on binary
+risk-difference rows are refused unless explicitly overridden where
+permitted (`allow_partial`, `allow_degraded`). The `interval_status`
+column preserves the upstream `margotrs` status even when intervals are
+rebuilt from `se_source = "supplied"`. When any retained interval is
+marked `"approximate_binding_trim"`, a warning is emitted and the
 `interval_status` column is preserved on the returned table (downstream
 [`margot_plot_effects()`](https://go-bayes.github.io/margot/reference/margot_plot_effects.md)
 does not automatically print a footnote for it).
