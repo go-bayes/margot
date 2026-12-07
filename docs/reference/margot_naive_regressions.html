@@ -15,7 +15,7 @@ models that do not account for confounding."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">margot</a>
 
-    <small class="nav-text text-default me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">1.4.0</small>
+    <small class="nav-text text-default me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">1.5.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -74,7 +74,8 @@ models that do not account for confounding.</p>
 <span>  prefix <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  flip_outcomes <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  flip_method <span class="op">=</span> <span class="st">"zscore"</span>,</span>
-<span>  flip_scale_bounds <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  flip_scale_bounds <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  weights <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -117,7 +118,9 @@ Default value is 1.</p></dd>
 <dt id="arg-coefficient-scale">coefficient_scale<a class="anchor" aria-label="anchor" href="#arg-coefficient-scale"></a></dt>
 <dd><p>Numeric value to scale coefficients by. Default is 1 (no scaling).
 Use this to interpret effects for multi-unit changes (e.g., set to 4 to get
-effects for a 4-unit change in the exposure variable).</p></dd>
+effects for a 4-unit change in the exposure variable). A negative value, such as
+-1 for a one-unit reduction, reverses the sign of the estimate; the standard error
+is scaled by the absolute value and the interval limits are returned in order.</p></dd>
 
 
 <dt id="arg-save-output">save_output<a class="anchor" aria-label="anchor" href="#arg-save-output"></a></dt>
@@ -159,6 +162,15 @@ and appends an `_r` suffix to flipped outcomes.</p></dd>
 bounds for ordinal flipping. Required when `flip_method = "ordinal"` unless bounds
 should be inferred from the data.</p></dd>
 
+
+<dt id="arg-weights">weights<a class="anchor" aria-label="anchor" href="#arg-weights"></a></dt>
+<dd><p>Optional survey weights: `NULL` (default, unweighted), a single
+character string naming a column in `data`, or a numeric vector with one value
+per row of `data`. Every weight must be finite and positive; missing, zero or
+negative weights stop the function with an error of class
+`margot_error_invalid_input`, so rows are never dropped silently. See Details for
+the estimator and standard errors.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -183,6 +195,21 @@ from naive regressions, not causal effects. The E-values calculated are
 technically incorrect since they assume causal interpretation of the coefficients.</p>
 <p>This function is intended for educational purposes to demonstrate the difference
 between naive associations and properly estimated causal effects.</p>
+<p>When `weights` is supplied, the point estimates are weighted least squares
+(`lm(weights = )`). The standard errors and intervals are design-based for a
+single-stage design with independent sampling and no strata. Write \(x_i\) for
+row \(i\) of the design matrix \(X\) of a fitted model, \(e_i\) for its
+residual, \(w_i\) for its weight, \(W\) for the diagonal matrix of the weights
+and \(n\) for the number of rows of `data`. The variance is the sandwich
+\(\frac{n}{n - 1} (X^\top W X)^{-1} \left(\sum_i w_i^2 e_i^2 x_i x_i^\top\right)
+(X^\top W X)^{-1}\), and the 95% interval uses the \(t\) distribution on the
+residual degrees of freedom. These equal the results of `survey::svyglm()` with
+`svydesign(ids = ~1, weights = ~w)`, including its treatment of rows dropped for
+missing values, without making `survey` a dependency. They do not account for
+clustering or stratification. The models stored in `models` are the weighted
+`lm()` fits, whose `summary()` standard errors are model-based and are not the ones
+reported in `combined_table`. With `weights = NULL` the function fits unweighted
+`lm()` models and reports their model-based intervals from `confint()`, as before.</p>
     </div>
 
     <div class="section level2">
@@ -211,8 +238,36 @@ between naive associations and properly estimated causal effects.</p>
 <span class="r-in"><span>  coefficient_scale <span class="op">=</span> <span class="fl">4</span></span></span>
 <span class="r-in"><span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
-<span class="r-in"><span><span class="co"># plot results with misspecified label</span></span></span>
-<span class="r-in"><span><span class="fu"><a href="margot_plot.html">margot_plot</a></span><span class="op">(</span><span class="va">naive_results</span><span class="op">$</span><span class="va">combined_table</span>, rename_ate <span class="op">=</span> <span class="st">"Naive Association"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="co"># weighted regressions, scaled to compare exposures one unit apart</span></span></span>
+<span class="r-in"><span><span class="co"># the _z columns contain outcomes standardised before fitting</span></span></span>
+<span class="r-in"><span><span class="va">naive_results_weighted</span> <span class="op">&lt;-</span> <span class="fu">margot_naive_regressions</span><span class="op">(</span></span></span>
+<span class="r-in"><span>  data <span class="op">=</span> <span class="va">my_data</span>,</span></span>
+<span class="r-in"><span>  exposure_var <span class="op">=</span> <span class="st">"treatment"</span>,</span></span>
+<span class="r-in"><span>  outcome_vars <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"outcome1_z"</span>, <span class="st">"outcome2_z"</span>, <span class="st">"outcome3_z"</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>  weights <span class="op">=</span> <span class="st">"sample_weights"</span>,</span></span>
+<span class="r-in"><span>  coefficient_scale <span class="op">=</span> <span class="op">-</span><span class="fl">1</span></span></span>
+<span class="r-in"><span><span class="op">)</span></span></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># plot the weighted coefficients and their confidence intervals</span></span></span>
+<span class="r-in"><span><span class="va">weighted_table</span> <span class="op">&lt;-</span> <span class="va">naive_results_weighted</span><span class="op">$</span><span class="va">combined_table</span></span></span>
+<span class="r-in"><span><span class="va">weighted_associations</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span></span>
+<span class="r-in"><span>  outcome <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/colnames.html" class="external-link">rownames</a></span><span class="op">(</span><span class="va">weighted_table</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>  association <span class="op">=</span> <span class="va">weighted_table</span><span class="op">[[</span><span class="fl">1L</span><span class="op">]</span><span class="op">]</span>, <span class="co"># the first column holds the coefficient</span></span></span>
+<span class="r-in"><span>  lower <span class="op">=</span> <span class="va">weighted_table</span><span class="op">[[</span><span class="st">"2.5 %"</span><span class="op">]</span><span class="op">]</span>,</span></span>
+<span class="r-in"><span>  upper <span class="op">=</span> <span class="va">weighted_table</span><span class="op">[[</span><span class="st">"97.5 %"</span><span class="op">]</span><span class="op">]</span></span></span>
+<span class="r-in"><span><span class="op">)</span></span></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span></span></span>
+<span class="r-in"><span>  <span class="va">weighted_associations</span>,</span></span>
+<span class="r-in"><span>  <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span>x <span class="op">=</span> <span class="va">association</span>, y <span class="op">=</span> <span class="va">outcome</span>, xmin <span class="op">=</span> <span class="va">lower</span>, xmax <span class="op">=</span> <span class="va">upper</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="op">)</span> <span class="op">+</span></span></span>
+<span class="r-in"><span>  <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_abline.html" class="external-link">geom_vline</a></span><span class="op">(</span>xintercept <span class="op">=</span> <span class="fl">0</span>, linetype <span class="op">=</span> <span class="st">"dashed"</span><span class="op">)</span> <span class="op">+</span></span></span>
+<span class="r-in"><span>  <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_linerange.html" class="external-link">geom_pointrange</a></span><span class="op">(</span>orientation <span class="op">=</span> <span class="st">"y"</span><span class="op">)</span> <span class="op">+</span></span></span>
+<span class="r-in"><span>  <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span></span></span>
+<span class="r-in"><span>    x <span class="op">=</span> <span class="st">"Weighted difference in outcome SDs for a one-unit lower exposure"</span>,</span></span>
+<span class="r-in"><span>    y <span class="op">=</span> <span class="st">"Outcome"</span>,</span></span>
+<span class="r-in"><span>    caption <span class="op">=</span> <span class="st">"Bars show 95% confidence intervals."</span></span></span>
+<span class="r-in"><span>  <span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">}</span> <span class="co"># }</span></span></span>
 <span class="r-in"><span></span></span>
 </code></pre></div>
@@ -236,3 +291,4 @@ between naive associations and properly estimated causal effects.</p>
 
 
   </body></html>
+

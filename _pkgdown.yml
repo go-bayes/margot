@@ -212,6 +212,7 @@ reference:
     contents:
     - margot_plot
     - margot_lmtp_effects
+    - margot_margotrs_tables
     - margot_plot_effects
     - margot_save_effects_plot
     - margot_plot_ate

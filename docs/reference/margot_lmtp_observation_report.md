@@ -3,14 +3,14 @@
 `margot_lmtp_observation_report()` summarises, for each wave, how well
 predicted probabilities of remaining observed describe who was in fact
 observed among the records that reached that wave. Each column of the
-three matrices is one wave and each row one participant. For wave \\j\\,
-let \\R_j\\ be the records with `reached[, j]` true, \\y_i\\ the
-indicator `observed[i, j]` and \\p_i\\ the predicted probability
-`probability[i, j]`. The report gives the number reached, the number
-that continued (\\\sum\_{i \in R_j} y_i\\), the Brier score
-\\\|R_j\|^{-1} \sum\_{i \in R_j} (p_i - y_i)^2\\ and the log loss
-\\\|R_j\|^{-1} \sum\_{i \in R_j} -\\y_i \log p_i + (1 - y_i) \log(1 -
-p_i)\\\\, computed as `mean(-ifelse(y == 1, log(p), log1p(-p)))`.
+three matrices is one wave and each row one participant. For wave
+\\(j\\), let \\(R_j\\) be the records with `reached[, j]` true,
+\\(y_i\\) the indicator `observed[i, j]` and \\(p_i\\) the predicted
+probability `probability[i, j]`. The report gives the number reached,
+the number that continued (\\(\sum\_{i \in R_j} y_i\\)), the Brier score
+\\(\|R_j\|^{-1} \sum\_{i \in R_j} (p_i - y_i)^2\\) and the log loss
+\\(\|R_j\|^{-1} \sum\_{i \in R_j} -\\{y_i \log p_i + (1 - y_i) \log(1 -
+p_i)\\}\\), computed as `mean(-ifelse(y == 1, log(p), log1p(-p)))`.
 Records that did not reach a wave do not enter it.
 
 ## Usage
