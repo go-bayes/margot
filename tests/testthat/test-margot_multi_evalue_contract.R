@@ -144,3 +144,42 @@ test_that("multiplicity is a positive whole number covering every row", {
     fixed = TRUE
   )
 })
+
+test_that("retained risk limits keep their confidence level and scale", {
+  raw <- data.frame(`E[Y(1)]/E[Y(0)]` = c(1, 2), `2.5 %` = c(0.8, 1.6),
+                    `97.5 %` = c(1.25, 2.5), check.names = FALSE)
+  for (policy in c("ipsi", "exposure_shift")) {
+    out <- margot_multi_evalue(raw, scale = "RR", intervention_type = policy,
+                               apply_bonferroni_first = FALSE, alpha = 0.10)
+    expect_equal(out$table$confidence_level, c(0.95, 0.95))
+    expect_equal(out$table$`2.5 %`, raw$`2.5 %`)
+    expect_equal(out$table$`97.5 %`, raw$`97.5 %`)
+    expect_match(out$notes, "risk ratio")
+  }
+  adjusted <- margot_correct_combined_table(raw, scale = "RR")
+  expect_error(margot_lmtp_effects(adjusted), "original 95%")
+  expect_error(margot_correct_combined_table(adjusted, scale = "RR"), "original 95%")
+  kept <- margot_correct_combined_table(adjusted, scale = "RR", adjust = "none")
+  expect_equal(kept$confidence_level, rep(0.975, 2))
+  expect_equal(kept$`97.5 %`, adjusted$`97.5 %`)
+  adjusted$confidence_level[1] <- NA_real_
+  expect_error(margot_correct_combined_table(adjusted, scale = "RR"), "valid confidence level")
+  expect_equal(margot_lmtp_effects(raw)$standard_error, rep(log(1.25) / qnorm(0.975), 2))
+})
+
+test_that("odds ratios retain their scale without risk-ratio E-values", {
+  odds <- list(type = "or", estimates = data.frame(estimate = 2.25, std.error = 0.1,
+                                                 conf.low = 1.85, conf.high = 2.74))
+  tab <- margot_lmtp_evalue(odds, scale = "RR", new_name = "y")
+  expect_equal(tab$odds_ratio, 2.25)
+  expect_false("standard_error" %in% names(tab))
+  expect_error(margot_lmtp_effects(tab), "odds ratio")
+  risk <- odds
+  risk$type <- "rr"
+  rr <- margot_lmtp_evalue(risk, new_name = "y")
+  expect_equal(rr$`E[Y(1)]/E[Y(0)]`, 2.25)
+  expect_error(margot_lmtp_evalue(risk, scale = "RD"), "conflicts")
+  expect_false("E[Y(1)]/E[Y(0)]" %in% names(tab))
+  expect_true(is.na(tab$E_Value) && is.na(tab$E_Val_bound))
+  expect_equal(tab$`2.5 %`, 1.85)
+})

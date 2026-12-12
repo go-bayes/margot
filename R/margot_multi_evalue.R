@@ -223,17 +223,14 @@ margot_multi_evalue <- function(
   # ---- interpretation note --------------------------------------------------
   note_msg <- NULL
   if (isTRUE(notes)) {
-    if (identical(intervention_type, "ipsi")) {
-      note_msg <- paste0(
-        "Interpretation is per the stated policy contrast; estimates reflect $\\mathbf{E}[Y(1)] - \\mathbf{E}[Y(0)]$ on standardized outcome units. ",
-        "For IPSI (risk-scale) interventions, the E-value pertains to the contrast between policies ($\\alpha_1$ vs $\\alpha_0$)."
-      )
+    note_msg <- if (scale == "RR") {
+      "The risk ratio compares the outcome risk under the intervention policy with the risk under the reference policy."
     } else {
-      note_msg <- paste0(
-        "Interpretation is per the stated policy contrast; estimates reflect $\\mathbf{E}[Y(1)] - \\mathbf{E}[Y(0)]$ on standardized outcome units. ",
-        "For continuous outcomes, E-values use an OLS-to-RR approximation with exposure contrast $\\delta = ",
-        delta_exposure, "$ and outcome SD = ", sd_outcome, "."
-      )
+      paste0("The estimate is a difference in means. We approximate a risk ratio for the E-value ",
+             "using an exposure contrast of ", delta_exposure, " and an outcome standard deviation of ", sd_outcome, ".")
+    }
+    if (identical(intervention_type, "ipsi")) {
+      note_msg <- paste(note_msg, "The E-value refers to the contrast between the two specified policies.")
     }
   }
 

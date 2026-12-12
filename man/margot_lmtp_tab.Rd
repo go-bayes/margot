@@ -21,7 +21,7 @@ A data frame with four columns: the estimate under the specified scale, its stan
 }
 \description{
 This function takes the output from `lmtp::lmtp_contrast()` and creates a data frame summarising the
-estimates. It allows for scaling the estimates as either risk differences (RD) or risk ratios (RR).
+estimates. For odds ratios, the estimate column is `odds_ratio`. For both kinds of ratio, the standard error is on the log scale.
 The resulting data frame includes the estimate, standard error, and 95% confidence interval.
 }
 \keyword{internal}

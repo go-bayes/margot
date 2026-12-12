@@ -118,13 +118,24 @@ margot_correct_combined_table <- function(combined_table,
     stop("`combined_table` must contain '2.5 %' and '97.5 %' columns.")
   }
 
+  # the adjustment reconstructs standard errors from unadjusted 95% limits
+  if ("confidence_level" %in% names(combined_table)) {
+    level <- combined_table$confidence_level
+    if (!is.numeric(level) || any(!is.finite(level)) || any(level <= 0 | level >= 1)) {
+      stop("Supply a valid confidence level for each interval.", call. = FALSE)
+    }
+    if (adjust != "none" && any(abs(level - 0.95) > 1e-12)) {
+      stop("Supply the original 95% intervals before adjustment.", call. = FALSE)
+    }
+  }
   n_tests <- nrow(combined_table)
   multiplicity <- .margot_resolve_multiplicity(m, n_tests)
   m <- multiplicity$realised
   z_orig <- stats::qnorm(0.975) # 1.96
 
   tbl <- combined_table
-  confidence_level <- rep(1 - alpha, n_tests)
+  # unchanged bounds retain the confidence level supplied with the table
+  confidence_level <- normalise_margot_confidence_levels(tbl, default_level = 0.95)
 
   # Keep original numeric columns as provided; avoid coercion to prevent
   # introducing accidental NAs in downstream interpretation/tables.
