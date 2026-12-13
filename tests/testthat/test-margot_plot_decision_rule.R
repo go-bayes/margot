@@ -306,57 +306,20 @@ test_that("legacy options reproduce the categories, E-values, table and prose of
   expect_identical(unname(partial_category[main_keys]), main_categories)
 })
 
-test_that("holm and BH stop under the interval rule because their intervals cannot carry it", {
+test_that("neither interval rule treats adjusted p-values as interval coverage", {
   fixture <- make_decision_fixture()
   for (method in c("holm", "BH")) {
-    expect_error(
-      suppressMessages(margot_plot(fixture, adjust = method, label_mapping = decision_labels)),
-      "cannot be combined with adjust",
-      info = method
-    )
-    expect_error(
-      margot:::margot_interpret_marginal(fixture, adjust = method),
-      "cannot be combined with adjust",
-      info = method
-    )
-  }
-
-  # margot's holm intervals exclude zero even for an outcome with raw p = 0.62,
-  # which is why an interval decision is refused
-  holm <- margot_correct_combined_table(fixture, adjust = "holm", scale = "RD")
-  null_cross <- fixture$outcome == "null_cross"
-  expect_gt(2 * stats::pnorm(-abs(fixture$ATE / fixture$standard_error))[null_cross], 0.5)
-  expect_false(holm$`2.5 %`[null_cross] < 0 && holm$`97.5 %`[null_cross] > 0)
-
-  # under bonferroni the same non-significant outcome is classed as including the null
-  bonferroni <- decision_plot()
-  expect_identical(
-    as.character(bonferroni$plot$data$Estimate[bonferroni$plot$data$original_var_name == "null_cross"]),
-    "includes null"
-  )
-
-  # the message names the shared limitation of the legacy rule
-  expect_error(
-    suppressMessages(margot_plot(fixture, adjust = "holm", label_mapping = decision_labels)),
-    "carries the same limitation"
-  )
-
-  # the legacy rule still reproduces earlier holm output, with one warning per call
-  warnings <- character()
-  legacy <- withCallingHandlers(
-    suppressMessages(margot_plot(fixture, adjust = "holm", label_mapping = decision_labels,
-      category_rule = "interval_and_evalue", e_val_bound_threshold = 1.1)),
-    warning = function(w) {
-      warnings <<- c(warnings, conditionMessage(w))
-      invokeRestart("muffleWarning")
+    for (rule in c("interval", "interval_and_evalue")) {
+      expect_error(
+        suppressMessages(margot_plot(fixture, adjust = method, category_rule = rule)),
+        "cannot be combined with adjust"
+      )
+      expect_error(
+        margot:::margot_interpret_marginal(fixture, adjust = method, category_rule = rule),
+        "cannot be combined with adjust"
+      )
     }
-  )
-  expect_s3_class(legacy$plot, "ggplot")
-  expect_length(grep("exclude the null by construction", warnings, fixed = TRUE), 1L)
-  expect_warning(
-    margot:::margot_interpret_marginal(fixture, adjust = "BH", category_rule = "interval_and_evalue"),
-    "exclude the null by construction"
-  )
+  }
 })
 
 test_that("report-table headers never collide and a clash stops", {

@@ -31,7 +31,7 @@ For an odds ratio, the estimate column is \code{odds_ratio} and both E-values ar
 }
 \description{
 This function first creates a summary table from the output of `lmtp::lmtp_contrast()` using
-`margot_tab_lmtp`, specifying the desired scale (RD or RR) and a new name for the row. It then calculates
+`margot_lmtp_tab`, specifying the desired scale (RD or RR) and a new name for the row. It then calculates
 E-values for the estimates in the table to assess the potential impact of unmeasured confounding,
 appending these values to the summary table.
 }
@@ -48,5 +48,5 @@ print(summary_evalues)
 
 }
 \seealso{
-\code{\link{margot_tab_lmtp}}, \code{\link{lmtp_evalue_tab}} for the underlying functions used.
+\code{\link{margot_lmtp_tab}}, \code{\link{lmtp_evalue_tab}} for the underlying functions used.
 }

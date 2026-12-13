@@ -17,10 +17,9 @@
 #'     \item `2.5 \%`, `97.5 \%`   (unadjusted CI limits)
 #'   }
 #'   Extra columns (e.g. the original *E*-values) are carried through.
-#' @param adjust Multiplicity method: `"bonferroni"` (default), `"holm"`, `"BH"`, or `"none"`. Bonferroni and Holm provide strong FWER control; BH provides FDR control. `"none"` retains the supplied confidence limits.
-#' @param alpha  Family-wise error-rate (for bonferroni/holm) or false discovery
-#'   rate (for BH) to control. Default `0.05`.
-#' @param m Positive whole number giving the total number of tests in the Bonferroni family. It must be at least the number of table rows. When `NULL`, Margot uses the number of rows. Holm and BH continue to use the rows supplied in `combined_table` as their adjustment family.
+#' @param adjust Use `"bonferroni"` (default) to adjust confidence limits or `"none"` to retain the supplied limits. The interval interface rejects `"holm"` and `"BH"`. Use `stats::p.adjust()` on the original p-values for those methods.
+#' @param alpha Family-wise error rate for Bonferroni intervals. Default `0.05`.
+#' @param m Positive whole number giving the total number of tests in the Bonferroni family. It must be at least the number of table rows. When `NULL`, Margot uses the number of rows.
 #' @param scale Scale used to recompute the *E*-value. `"RD"` is the legacy label for the standardised-continuous-outcome approximation from an outcome-mean difference or ATE; `"RR"` treats the estimate as a risk ratio.
 #' @param delta Exposure contrast represented by an outcome-mean difference, used only when `scale = "RD"`.
 #' @param sd Outcome standard deviation used to standardise an outcome-mean difference, used only when `scale = "RD"`.
@@ -56,22 +55,8 @@
 #' equation. This calculation treats \eqn{s} as known.
 #'
 #' @section How the correction is applied:
-#' For Bonferroni, let \eqn{m} be the total number of tests in the multiplicity family.
-#' \itemize{
-#'   \item **Bonferroni** uses
-#'     \deqn{ z^* = \Phi^{-1}\!\bigl(1-\alpha/(2m)\bigr) }
-#'     and rescales the original half-width.
-#'   \item **Holm** first step-down adjusts the (two-sided) *p*-value for each
-#'     test, then back-calculates a *symmetric* CI whose coverage matches the
-#'     adjusted *p*.  Point estimates **never** change.
-#'   \item **BH** (Benjamini-Hochberg) applies FDR correction to *p*-values,
-#'     then back-calculates symmetric CIs. Controls false discovery rate rather
-#'     than family-wise error rate.
-#' }
-#' Because an adjusted *p*-value is never smaller than the unadjusted one, the
-#' Holm and BH intervals exclude (or touch) the null whatever the adjusted
-#' *p*-value. Read the Holm or BH decision from the adjusted *p*-value, not from
-#' these intervals; [margot_plot()] refuses its default interval rule with them.
+#' For a family of \eqn{m} tests, Bonferroni rescales the half-width of each original 95\% Wald interval using the critical value \eqn{\Phi^{-1}(1-\alpha/(2m))}. For risk ratios the calculation uses the log scale, with a null risk ratio of one. The returned limits are on the risk-ratio scale.
+#' Holm and Benjamini-Hochberg adjust p-values. Using one minus an adjusted p-value as the confidence level would make interval coverage depend on the observed effect.
 #'
 #' @references
 #' VanderWeele TJ, Mathur MB (2019).
@@ -97,6 +82,7 @@ margot_correct_combined_table <- function(combined_table,
                                           m = NULL,
                                           e_val_bound_conversion = c("exact", "rounded")) {
   adjust <- match.arg(adjust)
+  margot_check_interval_rule_adjustment(adjust = adjust)
   scale <- match.arg(scale)
   e_val_bound_conversion <- match.arg(e_val_bound_conversion)
 
@@ -142,25 +128,32 @@ margot_correct_combined_table <- function(combined_table,
 
   ## ---- 1  adjust the CI ----------------------------------------------------
   if (adjust == "bonferroni") {
+    if (!is.numeric(alpha) || length(alpha) != 1L || !is.finite(alpha) || alpha <= 0 || alpha >= 1) {
+      stop("`alpha` must be one number between 0 and 1.", call. = FALSE)
+    }
     z_star <- stats::qnorm(1 - alpha / (2 * m))
     confidence_level <- rep(1 - (alpha / m), n_tests)
 
     if (scale == "RR") {
-      # Adjust on the log scale, then exponentiate back to preserve positivity
-      eps <- .Machine$double.eps
-      est_rr   <- pmax(tbl[[est_col]], eps)
-      lo_rr    <- pmax(tbl$`2.5 %`, eps)
-      hi_rr    <- pmax(tbl$`97.5 %`, eps)
-
-      est_log  <- log(est_rr)
-      hi_log   <- log(hi_rr)
-      # infer log-SE from original 97.5% bound
-      se_log   <- (hi_log - est_log) / z_orig
-      new_lo   <- exp(est_log - z_star * se_log)
-      new_hi   <- exp(est_log + z_star * se_log)
-
-      tbl$`2.5 %`  <- new_lo
-      tbl$`97.5 %` <- new_hi
+      # the log risk ratio is centred at zero under the null
+      rr <- tbl[[est_col]]
+      lo <- tbl$`2.5 %`
+      hi <- tbl$`97.5 %`
+      valid <- function(x) is.numeric(x) && all(is.finite(x) & x > 0)
+      if (!valid(rr) || !valid(lo) || !valid(hi) || any(lo > rr | rr > hi)) {
+        stop("Risk ratios and limits must be positive and finite, with each estimate inside its interval.", call. = FALSE)
+      }
+      if (alpha / m != 0.05) {
+        centre <- log(rr)
+        width <- log(hi) - log(lo)
+        if (any(abs((log(hi) - centre) - (centre - log(lo))) > 1e-6 * pmax(1, width))) {
+          stop("Risk ratios require symmetric 95% Wald intervals on the log scale.", call. = FALSE)
+        }
+        half_width <- width * z_star / (2 * z_orig)
+        tbl$`2.5 %` <- exp(centre - half_width)
+        tbl$`97.5 %` <- exp(centre + half_width)
+        .margot_check_rebuilt_limits(tbl$`2.5 %`, tbl$`97.5 %`, "ratio", "Bonferroni")
+      }
     } else {
       # RD: rescale original half-width (symmetric Wald on difference scale)
       half_w <- (tbl$`97.5 %` - tbl$`2.5 %`) / 2
@@ -170,40 +163,6 @@ margot_correct_combined_table <- function(combined_table,
           `97.5 %` = !!rlang::sym(est_col) + (half_w * z_star / z_orig)
         )
     }
-  } else if (adjust == "holm") { # -------- Holm ------------------------------
-
-    ## back-calculate SE from the *original* CI
-    se <- (tbl$`97.5 %` - tbl[[est_col]]) / z_orig
-    z <- tbl[[est_col]] / se
-    p <- 2 * (1 - stats::pnorm(abs(z))) # two-sided
-    p_adj <- stats::p.adjust(p, method = "holm")
-    confidence_level <- 1 - p_adj
-
-    z_star <- stats::qnorm(1 - p_adj / 2)
-
-    tbl <- tbl |>
-      dplyr::mutate(
-        `2.5 %`  = !!rlang::sym(est_col) - z_star * se,
-        `97.5 %` = !!rlang::sym(est_col) + z_star * se
-      )
-  } else if (adjust == "BH") { # -------- BH (Benjamini-Hochberg) -----------
-
-    ## back-calculate SE from the *original* CI
-    se <- (tbl$`97.5 %` - tbl[[est_col]]) / z_orig
-    z <- tbl[[est_col]] / se
-    p <- 2 * (1 - stats::pnorm(abs(z))) # two-sided
-    p_adj <- stats::p.adjust(p, method = "BH") # benjamini-hochberg FDR
-    confidence_level <- 1 - p_adj
-
-    z_star <- stats::qnorm(1 - p_adj / 2)
-
-    tbl <- tbl |>
-      dplyr::mutate(
-        `2.5 %`  = !!rlang::sym(est_col) - z_star * se,
-        `97.5 %` = !!rlang::sym(est_col) + z_star * se
-      )
-  } else {
-    # Retain the supplied confidence limits when no adjustment is requested.
   }
 
   ## ---- 2  recompute E-values ----------------------------------------------

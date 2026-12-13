@@ -1,7 +1,7 @@
 #' Combine LMTP Summary and E-Value Calculation
 #'
 #' This function first creates a summary table from the output of `lmtp::lmtp_contrast()` using
-#' `margot_tab_lmtp`, specifying the desired scale (RD or RR) and a new name for the row. It then calculates
+#' `margot_lmtp_tab`, specifying the desired scale (RD or RR) and a new name for the row. It then calculates
 #' E-values for the estimates in the table to assess the potential impact of unmeasured confounding,
 #' appending these values to the summary table.
 #'
@@ -29,7 +29,7 @@
 #'
 #' @export
 #' @importFrom dplyr %>% mutate select filter
-#' @seealso \code{\link{margot_tab_lmtp}}, \code{\link{lmtp_evalue_tab}} for the underlying functions used.
+#' @seealso \code{\link{margot_lmtp_tab}}, \code{\link{lmtp_evalue_tab}} for the underlying functions used.
 #'
 margot_lmtp_evalue <- function(lmtp_output, scale = c("RD", "RR"), new_name = "character_string", delta = 1, sd = 1) {
   # a typed contrast determines the scale when the caller omits it

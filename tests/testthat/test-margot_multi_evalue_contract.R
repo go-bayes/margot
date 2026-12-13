@@ -183,3 +183,36 @@ test_that("odds ratios retain their scale without risk-ratio E-values", {
   expect_true(is.na(tab$E_Value) && is.na(tab$E_Val_bound))
   expect_equal(tab$`2.5 %`, 1.85)
 })
+
+test_that("the interval interface rejects p-value adjustments on both scales", {
+  raw <- data.frame(ATE = c(0, 0.01), `2.5 %` = c(-0.04, -0.03),
+                    `97.5 %` = c(0.04, 0.05), check.names = FALSE)
+  rr <- exp(raw)
+  names(rr)[1] <- "E[Y(1)]/E[Y(0)]"
+  for (method in c("holm", "BH")) {
+    expect_error(margot_correct_combined_table(raw, adjust = method), "stats::p.adjust")
+    expect_error(margot_correct_combined_table(rr, adjust = method, scale = "RR"), "stats::p.adjust")
+  }
+})
+
+test_that("Bonferroni risk ratios retain the log-scale null and reciprocal limits", {
+  rr <- c(1, 0.5, 2, 1e-18)
+  se <- c(0.10, 0.15, 0.15, 0.02)
+  raw <- data.frame(`E[Y(1)]/E[Y(0)]` = rr, `2.5 %` = rr * exp(-qnorm(0.975) * se),
+                    `97.5 %` = rr * exp(qnorm(0.975) * se), check.names = FALSE)
+  adjusted <- margot_correct_combined_table(raw, scale = "RR", m = 8L)
+  z <- qnorm(1 - 0.05 / 16)
+  expect_equal(adjusted$`E[Y(1)]/E[Y(0)]`, rr)
+  expect_equal(log(adjusted$`2.5 %`), log(rr) - z * se)
+  expect_equal(log(adjusted$`97.5 %`), log(rr) + z * se)
+  expect_equal(adjusted$`2.5 %`[2], 1 / adjusted$`97.5 %`[3])
+  expect_equal(adjusted$E_Val_bound[1], 1)
+  expect_equal(adjusted$confidence_level, rep(1 - 0.05 / 8, 4))
+
+  bad <- raw
+  bad$`2.5 %`[1] <- 0
+  expect_error(margot_correct_combined_table(bad, scale = "RR"), "positive and finite")
+  bad$`2.5 %`[1] <- 0.5
+  expect_error(margot_correct_combined_table(bad, scale = "RR"), "log scale")
+  expect_error(margot_correct_combined_table(raw, scale = "RR", alpha = 1), "alpha")
+})
