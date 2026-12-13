@@ -1,5 +1,4 @@
 library(testthat)
-context("margot_simulate wide/long structure")
 
 ## ---- helpers -----------------------------------------------------------
 count_pattern <- function(x, pat) sum(grepl(pat, x, ignore.case = FALSE))
