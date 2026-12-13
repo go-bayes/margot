@@ -162,6 +162,12 @@ test_that("retained risk limits keep their confidence level and scale", {
   kept <- margot_correct_combined_table(adjusted, scale = "RR", adjust = "none")
   expect_equal(kept$confidence_level, rep(0.975, 2))
   expect_equal(kept$`97.5 %`, adjusted$`97.5 %`)
+  attr_only <- adjusted
+  attr_only$confidence_level <- NULL
+  expect_error(margot_correct_combined_table(attr_only, scale = "RR"), "original 95%")
+  expect_error(margot_lmtp_effects(attr_only), "original 95%")
+  retained <- margot_correct_combined_table(attr_only, scale = "RR", adjust = "none")
+  expect_equal(retained$confidence_level, adjusted$confidence_level)
   adjusted$confidence_level[1] <- NA_real_
   expect_error(margot_correct_combined_table(adjusted, scale = "RR"), "valid confidence level")
   expect_equal(margot_lmtp_effects(raw)$standard_error, rep(log(1.25) / qnorm(0.975), 2))
@@ -215,4 +221,16 @@ test_that("Bonferroni risk ratios retain the log-scale null and reciprocal limit
   bad$`2.5 %`[1] <- 0.5
   expect_error(margot_correct_combined_table(bad, scale = "RR"), "log scale")
   expect_error(margot_correct_combined_table(raw, scale = "RR", alpha = 1), "alpha")
+})
+
+test_that("missing risk-ratio intervals stay unavailable within the complete family", {
+  raw <- data.frame(`E[Y(1)]/E[Y(0)]` = c(2, 1.5, 1), `2.5 %` = c(1.6, NA, 0.9),
+                    `97.5 %` = c(2.5, NA, NA), check.names = FALSE)
+  adjusted <- margot_correct_combined_table(raw, scale = "RR")
+  expect_equal(adjusted$confidence_level, rep(1 - .05 / 3, 3))
+  expect_equal(log(adjusted$`97.5 %`[1] / 2), log(1.25) * qnorm(1 - .05 / 6) / qnorm(.975))
+  expect_true(all(is.na(adjusted$`2.5 %`[2:3])))
+  expect_true(all(is.na(adjusted$`97.5 %`[2:3])))
+  expect_true(all(is.na(adjusted$E_Val_bound[2:3])))
+  expect_true(all(is.finite(adjusted$E_Value)))
 })

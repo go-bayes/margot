@@ -171,11 +171,7 @@ margot_lmtp_effects <- function(x, contrast = NULL, outcomes = NULL, labels = NU
       if ("odds_ratio" %in% names(tab)) {
         stop("An odds ratio cannot be interpreted as a risk ratio.", call. = FALSE)
       }
-      if ("confidence_level" %in% names(tab) &&
-          (!is.numeric(tab$confidence_level) || any(!is.finite(tab$confidence_level)) ||
-           any(abs(tab$confidence_level - 0.95) > 1e-12))) {
-        stop("Supply the original 95% intervals for ", name, " before adjustment.", call. = FALSE)
-      }
+      .margot_interval_levels(tables[[name]])
       found <- rownames(tab)
       if (!is.null(outcomes) && length(setdiff(outcomes, found))) {
         stop("contrast ", k, " lacks outcomes: ", paste(setdiff(outcomes, found), collapse = ", "), call. = FALSE)

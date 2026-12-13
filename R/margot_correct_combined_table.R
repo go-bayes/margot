@@ -104,24 +104,13 @@ margot_correct_combined_table <- function(combined_table,
     stop("`combined_table` must contain '2.5 %' and '97.5 %' columns.")
   }
 
-  # the adjustment reconstructs standard errors from unadjusted 95% limits
-  if ("confidence_level" %in% names(combined_table)) {
-    level <- combined_table$confidence_level
-    if (!is.numeric(level) || any(!is.finite(level)) || any(level <= 0 | level >= 1)) {
-      stop("Supply a valid confidence level for each interval.", call. = FALSE)
-    }
-    if (adjust != "none" && any(abs(level - 0.95) > 1e-12)) {
-      stop("Supply the original 95% intervals before adjustment.", call. = FALSE)
-    }
-  }
+  confidence_level <- .margot_interval_levels(combined_table, require_original = adjust != "none")
   n_tests <- nrow(combined_table)
   multiplicity <- .margot_resolve_multiplicity(m, n_tests)
   m <- multiplicity$realised
   z_orig <- stats::qnorm(0.975) # 1.96
 
   tbl <- combined_table
-  # unchanged bounds retain the confidence level supplied with the table
-  confidence_level <- normalise_margot_confidence_levels(tbl, default_level = 0.95)
 
   # Keep original numeric columns as provided; avoid coercion to prevent
   # introducing accidental NAs in downstream interpretation/tables.
@@ -140,19 +129,25 @@ margot_correct_combined_table <- function(combined_table,
       lo <- tbl$`2.5 %`
       hi <- tbl$`97.5 %`
       valid <- function(x) is.numeric(x) && all(is.finite(x) & x > 0)
-      if (!valid(rr) || !valid(lo) || !valid(hi) || any(lo > rr | rr > hi)) {
+      if (!valid(rr) || !valid(lo[!is.na(lo)]) || !valid(hi[!is.na(hi)]) ||
+          any(is.nan(lo) | is.nan(hi)) || any(lo > rr | rr > hi, na.rm = TRUE)) {
         stop("Risk ratios and limits must be positive and finite, with each estimate inside its interval.", call. = FALSE)
       }
       if (alpha / m != 0.05) {
-        centre <- log(rr)
-        width <- log(hi) - log(lo)
-        if (any(abs((log(hi) - centre) - (centre - log(lo))) > 1e-6 * pmax(1, width))) {
+        # count all outcomes in the family. only complete intervals can be adjusted.
+        complete <- !is.na(lo) & !is.na(hi)
+        centre <- log(rr[complete])
+        width <- log(hi[complete]) - log(lo[complete])
+        if (any(abs((log(hi[complete]) - centre) - (centre - log(lo[complete]))) > 1e-6 * pmax(1, width))) {
           stop("Risk ratios require symmetric 95% Wald intervals on the log scale.", call. = FALSE)
         }
         half_width <- width * z_star / (2 * z_orig)
-        tbl$`2.5 %` <- exp(centre - half_width)
-        tbl$`97.5 %` <- exp(centre + half_width)
-        .margot_check_rebuilt_limits(tbl$`2.5 %`, tbl$`97.5 %`, "ratio", "Bonferroni")
+        lo[!complete] <- hi[!complete] <- NA_real_
+        lo[complete] <- exp(centre - half_width)
+        hi[complete] <- exp(centre + half_width)
+        .margot_check_rebuilt_limits(lo[complete], hi[complete], "ratio", "Bonferroni")
+        tbl$`2.5 %` <- lo
+        tbl$`97.5 %` <- hi
       }
     } else {
       # RD: rescale original half-width (symmetric Wald on difference scale)
@@ -180,7 +175,9 @@ margot_correct_combined_table <- function(combined_table,
         # legacy: standard error rescaled from the returned interval, rounded constant 1.78
         .margot_evalues_ols(est, se = se0, sd = sd, delta = delta)
       } else {
-        .margot_evalues_rr(est, lo = lo, hi = hi)
+        ev <- .margot_evalues_rr(est, lo = lo, hi = hi)
+        if (is.na(lo) || is.na(hi)) ev["E_Val_bound"] <- NA_real_
+        ev
       }
       tibble::as_tibble_row(values)
     }
@@ -195,4 +192,20 @@ margot_correct_combined_table <- function(combined_table,
   attr(out, "confidence_level") <- confidence_level
   attr(out, "multiplicity") <- multiplicity
   out
+}
+
+.margot_interval_levels <- function(tab, require_original = TRUE) {
+  # the adjustment reconstructs standard errors from unadjusted 95% limits
+  level <- attr(tab, "confidence_level", exact = TRUE)
+  if ("confidence_level" %in% names(tab)) level <- tab$confidence_level
+  if (!is.null(level)) {
+    if (!is.numeric(level) || !length(level) %in% c(1L, nrow(tab)) ||
+        any(!is.finite(level)) || any(level <= 0 | level >= 1)) {
+      stop("Supply a valid confidence level for each interval.", call. = FALSE)
+    }
+    if (require_original && any(abs(level - 0.95) > 1e-12)) {
+      stop("Supply the original 95% intervals before adjustment.", call. = FALSE)
+    }
+  }
+  rep_len(if (is.null(level)) 0.95 else level, nrow(tab))
 }
