@@ -56,7 +56,7 @@ effect sizes, confidence intervals, E-values and E-value bounds}
 
 \item{e_val_bound_threshold}{Reporting threshold for the E-value bound. By default it sets only the E-value flag reported beside each estimate (table column and prose); it does not change the plotted category. Under `category_rule = "interval_and_evalue"` it also gates the category, as in earlier versions.}
 
-\item{adjust}{character. multiplicity correction method: "none", "bonferroni", "holm" or "BH". With `"none"`, the supplied intervals and E-values are used unchanged. `"holm"` and `"BH"` stop under the default interval rule: margot builds their intervals at coverage 1 - adjusted p, so the intervals exclude the null whatever the adjusted p-value and cannot carry an interval decision. `category_rule = "interval_and_evalue"` still runs them, with a warning, to reproduce earlier output; it carries the same limitation.}
+\item{adjust}{Use `"none"` to retain the supplied intervals and E-values or `"bonferroni"` to adjust confidence intervals. Both category rules reject `"holm"` and `"BH"` for multiple outcomes because the rules classify effects using interval bounds. Use `stats::p.adjust()` on the original p-values for those methods.}
 
 \item{alpha}{numeric. significance level for corrections}
 

@@ -23,10 +23,9 @@ margot_correct_combined_table(
 }
 Extra columns (e.g. the original *E*-values) are carried through.}
 
-\item{adjust}{Multiplicity method: `"bonferroni"` (default), `"holm"`, `"BH"`, or `"none"`. Bonferroni and Holm provide strong FWER control; BH provides FDR control. `"none"` retains the supplied confidence limits.}
+\item{adjust}{Use `"bonferroni"` (default) to adjust confidence limits or `"none"` to retain the supplied limits. The interval interface rejects `"holm"` and `"BH"`. Use `stats::p.adjust()` on the original p-values for those methods.}
 
-\item{alpha}{Family-wise error-rate (for bonferroni/holm) or false discovery
-rate (for BH) to control. Default `0.05`.}
+\item{alpha}{Family-wise error rate for Bonferroni intervals. Default `0.05`.}
 
 \item{scale}{Scale used to recompute the *E*-value. `"RD"` is the legacy label for the standardised-continuous-outcome approximation from an outcome-mean difference or ATE; `"RR"` treats the estimate as a risk ratio.}
 
@@ -34,7 +33,7 @@ rate (for BH) to control. Default `0.05`.}
 
 \item{sd}{Outcome standard deviation used to standardise an outcome-mean difference, used only when `scale = "RD"`.}
 
-\item{m}{Positive whole number giving the total number of tests in the Bonferroni family. It must be at least the number of table rows. When `NULL`, Margot uses the number of rows. Holm and BH continue to use the rows supplied in `combined_table` as their adjustment family.}
+\item{m}{Positive whole number giving the total number of tests in the Bonferroni family. It must be at least the number of table rows. When `NULL`, Margot uses the number of rows.}
 
 \item{e_val_bound_conversion}{How the confidence-bound E-value is computed from the returned interval when `scale = "RD"`. `"exact"` (default) converts the interval limit nearest the null directly. When the interval excludes the null, the risk ratio away from the null at that limit is \eqn{\exp(0.91 |d_{\mathrm{limit}}|)}, which equals \eqn{\exp(0.91 (|d| - z^{*} \mathrm{SE}(d)))} for a symmetric interval with critical value \eqn{z^{*}}; for a negative \eqn{d} the nearest limit is the upper one, and its ratio below 1 is inverted. `"rounded"` reproduces margot 1.3.2 and earlier, for reproducing earlier results only: it infers \eqn{\mathrm{SE}^{*} = (\mathrm{upper} - \mathrm{estimate}) / \Phi^{-1}(0.975)} from the returned interval and uses \eqn{\exp(0.91 |d| - 1.78\,\mathrm{SE}^{*})}, which replaces \eqn{0.91 z^{*}} by \eqn{1.78 z^{*} / 1.96} and so gives a slightly larger bound for an adjusted interval. Ignored when `scale = "RR"`, where the returned limits are used directly.}
 }
@@ -83,22 +82,8 @@ equation. This calculation treats \eqn{s} as known.
 
 \section{How the correction is applied}{
 
-For Bonferroni, let \eqn{m} be the total number of tests in the multiplicity family.
-\itemize{
-  \item **Bonferroni** uses
-    \deqn{ z^* = \Phi^{-1}\!\bigl(1-\alpha/(2m)\bigr) }
-    and rescales the original half-width.
-  \item **Holm** first step-down adjusts the (two-sided) *p*-value for each
-    test, then back-calculates a *symmetric* CI whose coverage matches the
-    adjusted *p*.  Point estimates **never** change.
-  \item **BH** (Benjamini-Hochberg) applies FDR correction to *p*-values,
-    then back-calculates symmetric CIs. Controls false discovery rate rather
-    than family-wise error rate.
-}
-Because an adjusted *p*-value is never smaller than the unadjusted one, the
-Holm and BH intervals exclude (or touch) the null whatever the adjusted
-*p*-value. Read the Holm or BH decision from the adjusted *p*-value, not from
-these intervals; [margot_plot()] refuses its default interval rule with them.
+For a family of \eqn{m} tests, Bonferroni rescales the half-width of each original 95\% Wald interval using the critical value \eqn{\Phi^{-1}(1-\alpha/(2m))}. For risk ratios the calculation uses the log scale, with a null risk ratio of one. The returned limits are on the risk-ratio scale.
+Holm and Benjamini-Hochberg adjust p-values. Using one minus an adjusted p-value as the confidence level would make interval coverage depend on the observed effect.
 }
 
 \references{

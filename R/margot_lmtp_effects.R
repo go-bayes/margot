@@ -168,6 +168,10 @@ margot_lmtp_effects <- function(x, contrast = NULL, outcomes = NULL, labels = NU
     rows <- lapply(names(tables), function(name) {
       k <- sub("^combined_outcomes_", "", name)
       tab <- as.data.frame(tables[[name]], check.names = FALSE)
+      if ("odds_ratio" %in% names(tab)) {
+        stop("An odds ratio cannot be interpreted as a risk ratio.", call. = FALSE)
+      }
+      .margot_interval_levels(tables[[name]])
       found <- rownames(tab)
       if (!is.null(outcomes) && length(setdiff(outcomes, found))) {
         stop("contrast ", k, " lacks outcomes: ", paste(setdiff(outcomes, found), collapse = ", "), call. = FALSE)

@@ -1,7 +1,7 @@
 #' Summarise LMTP Output into a Data Frame
 #'
 #' This function takes the output from `lmtp::lmtp_contrast()` and creates a data frame summarising the
-#' estimates. It allows for scaling the estimates as either risk differences (RD) or risk ratios (RR).
+#' estimates. For odds ratios, the estimate column is `odds_ratio`. For both kinds of ratio, the standard error is on the log scale.
 #' The resulting data frame includes the estimate, standard error, and 95% confidence interval.
 #'
 #' @param lmtp_output The output object from `lmtp::lmtp_contrast()`.
@@ -37,7 +37,9 @@ margot_lmtp_tab <- function(lmtp_output,
   tab_tmle <- data.frame(theta, se, conf_low, conf_high, check.names = FALSE)
 
   # assign effect‑size column names
-  if (scale == "RD") {
+  if (identical(lmtp_output$type, "or")) {
+    colnames(tab_tmle) <- c("odds_ratio", "standard_error", "2.5 %", "97.5 %")
+  } else if (scale == "RD") {
     colnames(tab_tmle) <- c("E[Y(1)]-E[Y(0)]", "standard_error", "2.5 %", "97.5 %")
   } else {
     colnames(tab_tmle) <- c("E[Y(1)]/E[Y(0)]", "standard_error", "2.5 %", "97.5 %")

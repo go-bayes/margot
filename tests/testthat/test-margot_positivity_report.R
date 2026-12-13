@@ -120,7 +120,7 @@ test_that("margot_positivity_report keeps thresholds aligned in manuscript mode"
     )
   ))
 
-  expect_null(rep$summary_table$Support)
+  expect_false("Support" %in% names(rep$summary_table))
   expect_equal(rep$metadata$test_thresholds$prod_frac_warn, 0.30)
   expect_equal(rep$narrative$output_style, "manuscript")
   expect_true(length(rep$narrative$paragraphs) >= 2)

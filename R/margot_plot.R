@@ -194,26 +194,13 @@ margot_interval_category <- function(lower, upper, null_val, bound = NULL, thres
   factor(out, levels = c("positive", "not reliable", "negative"))
 }
 
-# refuse an interval decision on intervals that cannot carry it
-margot_check_interval_rule_adjustment <- function(category_rule, adjust, warn = TRUE) {
-  if (!adjust %in% c("holm", "BH")) {
-    return(invisible(NULL))
-  }
-  if (category_rule == "interval") {
+# both reporting rules use interval bounds to classify effects
+margot_check_interval_rule_adjustment <- function(category_rule = "interval", adjust) {
+  if (adjust %in% c("holm", "BH")) {
     stop(
-      "category_rule = \"interval\" cannot be combined with adjust = \"", adjust, "\". ",
-      "Margot's Holm and BH intervals have coverage 1 - adjusted p, so they exclude the null ",
-      "whatever the adjusted p-value, and an interval decision would be wrong. ",
-      "Use adjust = \"bonferroni\" or \"none\". category_rule = \"interval_and_evalue\" ",
-      "reproduces output from margot 1.3.2 but carries the same limitation.",
-      call. = FALSE
-    )
-  }
-  if (warn) {
-    warning(
-      "Holm and BH intervals exclude the null by construction, so outcomes whose adjusted ",
-      "p-value exceeds alpha may be classed positive or negative. Use this output only to ",
-      "reproduce earlier results.",
+      "The ", category_rule, " rule cannot be combined with adjust = '", adjust, "'. ",
+      "Use 'bonferroni' or 'none' for confidence intervals. ",
+      "For adjusted p-values, apply stats::p.adjust() to the original p-values.",
       call. = FALSE
     )
   }
@@ -491,7 +478,7 @@ margot_stop_on_duplicate_headers <- function(headers) {
 #' @param .data data frame containing causal effect estimates with columns for
 #'   effect sizes, confidence intervals, E-values and E-value bounds
 #' @param type character. type of effect estimate: "RD" (risk difference) or "RR" (risk ratio)
-#' @param adjust character. multiplicity correction method: "none", "bonferroni", "holm" or "BH". With `"none"`, the supplied intervals and E-values are used unchanged. `"holm"` and `"BH"` stop under the default interval rule: margot builds their intervals at coverage 1 - adjusted p, so the intervals exclude the null whatever the adjusted p-value and cannot carry an interval decision. `category_rule = "interval_and_evalue"` still runs them, with a warning, to reproduce earlier output; it carries the same limitation.
+#' @param adjust Use `"none"` to retain the supplied intervals and E-values or `"bonferroni"` to adjust confidence intervals. Both category rules reject `"holm"` and `"BH"` for multiple outcomes because the rules classify effects using interval bounds. Use `stats::p.adjust()` on the original p-values for those methods.
 #' @param alpha numeric. significance level for corrections
 #' @param order Outcome ordering rule. The first outcome in the ordering is drawn at the top of the plot (see `order_direction`), and the table and text follow the graph from top to bottom. `"magnitude_desc"` puts the largest absolute effect at the top; `"magnitude_asc"` the smallest; `"evaluebound_desc"` the largest E-value bound; `"alphabetical"` runs A to Z down the plot; `"custom"` follows `custom_order` from the top.
 #' @param custom_order Outcome display labels in the requested order, first at the top of the plot (with the default `order_direction`).
@@ -637,8 +624,6 @@ margot_plot <- function(
     adjust <- "none"
   }
 
-  # margot's holm and BH intervals have coverage 1 - adjusted p, so they exclude
-  # the null whatever the adjusted p-value and cannot carry an interval decision
   margot_check_interval_rule_adjustment(category_rule, adjust)
 
   # apply correction -------------------------------------------------------
@@ -1248,8 +1233,7 @@ margot_interpret_marginal <- function(
   category_rule <- match.arg(category_rule)
   e_val_bound_comparison <- match.arg(e_val_bound_comparison)
   order_direction <- match.arg(order_direction)
-  # margot_plot() has already warned about a legacy holm or BH call
-  margot_check_interval_rule_adjustment(category_rule, adjust, warn = !listed_in_plot_order)
+  margot_check_interval_rule_adjustment(category_rule, adjust)
   if (is.null(effect_label)) {
     effect_label <- margot_effect_header(effect_type, type, "none")
   }
@@ -1331,16 +1315,6 @@ margot_interpret_marginal <- function(
       bonferroni = paste0(
         "Confidence intervals were adjusted for ", n_outcomes,
         " comparisons using the Bonferroni correction (family-wise alpha = ", format(alpha, decimal.mark = "."),
-        "), giving ", level_phrase, "."
-      ),
-      holm = paste0(
-        "Confidence intervals were adjusted for ", n_outcomes,
-        " comparisons using the Holm correction (family-wise alpha = ", format(alpha, decimal.mark = "."),
-        "), giving ", level_phrase, "."
-      ),
-      BH = paste0(
-        "Confidence intervals were adjusted for ", n_outcomes,
-        " comparisons using the Benjamini-Hochberg correction (false discovery rate = ", format(alpha, decimal.mark = "."),
         "), giving ", level_phrase, "."
       )
     )
@@ -1523,22 +1497,12 @@ margot_interpret_marginal_legacy <- function(
         "Confidence intervals and E-values were adjusted for ",
         m, " comparisons using Bonferroni correction",
         if (!is.null(ci_note)) paste0(" (", ci_note, ").") else "."
-      ),
-      holm = paste0(
-        "Confidence intervals and E-values were adjusted using Holm correction",
-        if (!is.null(ci_note)) paste0(" (", ci_note, ").") else "."
-      ),
-      BH = paste0(
-        "Confidence intervals and E-values were adjusted using BH correction",
-        if (!is.null(ci_note)) paste0(" (", ci_note, ").") else "."
       )
     )
 
     ev_sentence <- switch(adjust,
       none = "No adjustment was made for family‑wise error rates to E‑values.",
-      bonferroni = NULL,
-      holm = NULL,
-      BH = NULL
+      bonferroni = NULL
     )
     adj_note <- paste(ci_sentence, ev_sentence)
   } else {

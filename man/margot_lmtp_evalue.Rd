@@ -15,7 +15,7 @@ margot_lmtp_evalue(
 \arguments{
 \item{lmtp_output}{The output from `lmtp::lmtp_contrast()`, to be summarized and analyzed for E-values.}
 
-\item{scale}{Character string specifying the E-value calculation. The legacy `"RD"` option applies the standardised-continuous-outcome approximation to an outcome-mean difference; `"RR"` treats the estimate as a risk ratio. Default is `"RD"`.}
+\item{scale}{Character string specifying the E-value calculation. The legacy `"RD"` option applies the standardised-continuous-outcome approximation to an outcome-mean difference; `"RR"` treats the estimate as a risk ratio. When omitted, the scale follows the contrast type and defaults to `"RD"` for untyped inputs.}
 
 \item{new_name}{Character string to name the row in the output summary table, representing the treatment
 contrast. This name will be applied to the first row of the summary table.}
@@ -26,11 +26,12 @@ contrast. This name will be applied to the first row of the summary table.}
 }
 \value{
 A data frame with the original estimates and their E-values. The table includes columns for the
-estimate (either RD or RR), its E-Value, and the E-Value lower bound, excluding the 'standard_error' column.
+estimate, its E-value and the E-value for the confidence limit closest to the null.
+For an odds ratio, the estimate column is \code{odds_ratio} and both E-values are missing.
 }
 \description{
 This function first creates a summary table from the output of `lmtp::lmtp_contrast()` using
-`margot_tab_lmtp`, specifying the desired scale (RD or RR) and a new name for the row. It then calculates
+`margot_lmtp_tab`, specifying the desired scale (RD or RR) and a new name for the row. It then calculates
 E-values for the estimates in the table to assess the potential impact of unmeasured confounding,
 appending these values to the summary table.
 }
@@ -47,5 +48,5 @@ print(summary_evalues)
 
 }
 \seealso{
-\code{\link{margot_tab_lmtp}}, \code{\link{lmtp_evalue_tab}} for the underlying functions used.
+\code{\link{margot_lmtp_tab}}, \code{\link{lmtp_evalue_tab}} for the underlying functions used.
 }
